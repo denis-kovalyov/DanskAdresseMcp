@@ -76,8 +76,48 @@ asked for once and stored by the editor, not in the file.
 
 ### From source
 
-Clone the repository, install the .NET 11 SDK, and use `"command": "dotnet"` with
-`"args": ["run", "--project", "<path to repo>/src/DanskAdresseMcp"]` in any of the configs above.
+Clone the repository, install the .NET 11 SDK, build once with `dotnet build -c Release`, and use the built
+executable as `"command"` (no `args`) in any of the configs above:
+
+| OS | `"command"` |
+|---|---|
+| Windows | `<path to repo>\src\DanskAdresseMcp\bin\Release\net11.0\win-x64\DanskAdresseMcp.exe` |
+| macOS (Apple silicon) | `<path to repo>/src/DanskAdresseMcp/bin/Release/net11.0/osx-arm64/DanskAdresseMcp` |
+| Linux | `<path to repo>/src/DanskAdresseMcp/bin/Release/net11.0/linux-x64/DanskAdresseMcp` |
+
+In a JSON config, write each `\` in a Windows path as `\\`.
+
+Don't use `dotnet run` as the command: stdout is the MCP channel, so anything the build prints there before the server
+starts breaks the connection. Rebuild after changing the code, with the client stopped.
+
+Optionally, build with the `LocalMcp` configuration (`dotnet build -c LocalMcp`) and point the client at a separate
+folder. The build then copies the server there, so a running client doesn't lock the build output while you work.
+The copy step lives in `src/DanskAdresseMcp/DanskAdresseMcp.local.targets`, which is git-ignored and imported by the
+project if it exists; create it with your own folder:
+
+```xml
+<Project>
+  <!-- Local only (git-ignored). LocalMcp builds like Release and copies the output to the folder the MCP client runs. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'LocalMcp'">
+    <Optimize>true</Optimize>
+    <McpRunFolder>C:\tools\DanskAdresseMcp</McpRunFolder>
+  </PropertyGroup>
+
+  <Target Name="CopyToMcpRunFolder" AfterTargets="Build" Condition="'$(Configuration)' == 'LocalMcp'">
+    <ItemGroup>
+      <McpRunFiles Include="$(OutDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(McpRunFiles)"
+          DestinationFiles="@(McpRunFiles->'$(McpRunFolder)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" Retries="0" ContinueOnError="WarnAndContinue" />
+    <Message Importance="high" Text="DanskAdresseMcp copied to $(McpRunFolder)" />
+  </Target>
+</Project>
+```
+
+The client's `"command"` is then `C:\tools\DanskAdresseMcp\DanskAdresseMcp.exe` (or the same folder and
+`DanskAdresseMcp` on macOS and Linux). While the client runs the server, the copy fails with a build warning; stop the
+client and build again to update it.
 
 ## 4. Check that it works
 
@@ -100,4 +140,4 @@ npx @modelcontextprotocol/inspector dnx DanskAdresseMcp@0.1.0-beta --yes
 | A tool says DanskAdresseAPI did not answer in time | The API was slow or unavailable. A request gives up after 30 s, retries included. Try again in a minute |
 | A tool says it took longer than N s | The whole call (some tools make several requests) went past `DanskAdresseMcp__ToolTimeoutSeconds`. Try again, or raise the setting while staying below the client's limit |
 | The server exits right after starting | Usually an invalid `DanskAdresseMcp__ToolTimeoutSeconds`. The client's MCP log shows the server's stderr |
-| Building from source fails because `DanskAdresseMcp.exe` is in use | A client is running the server from that build output. Stop the client or build to another folder |
+| Building from source fails because `DanskAdresseMcp.exe` is in use | A client is running the server from that build output. Stop the client, or use the `LocalMcp` configuration described under "From source" |
