@@ -215,7 +215,8 @@ public class AddressServiceTests
         var result = await service.GetDistanceAsync(AddressId, "Nowhere 999", Ct);
 
         Assert.Equal(new Error(ErrorKind.NotFound,
-            "Could not resolve the second address 'Nowhere 999': No Danish address matches 'Nowhere 999'."), result.Error);
+            "Could not resolve the second address 'Nowhere 999': No Danish address matches 'Nowhere 999'.", Input: "Nowhere 999"),
+            result.Error);
     }
 
     [Theory]

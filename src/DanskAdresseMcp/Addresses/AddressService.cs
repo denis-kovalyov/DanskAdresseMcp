@@ -119,10 +119,12 @@ public sealed class AddressService(DawaClient dawa)
 
         var a = resolveFrom.Result;
         if (!a.IsOk)
-            return Result<Distance>.Fail(a.Error.Kind, $"Could not resolve the first address '{from.Trim()}': {a.Error.Message}");
+            return Result<Distance>.Fail(new Error(a.Error.Kind,
+                $"Could not resolve the first address '{from.Trim()}': {a.Error.Message}", from.Trim()));
         var b = resolveTo.Result;
         if (!b.IsOk)
-            return Result<Distance>.Fail(b.Error.Kind, $"Could not resolve the second address '{to.Trim()}': {b.Error.Message}");
+            return Result<Distance>.Fail(new Error(b.Error.Kind,
+                $"Could not resolve the second address '{to.Trim()}': {b.Error.Message}", to.Trim()));
 
         var meters = Geo.Haversine(a.Value.Latitude, a.Value.Longitude, b.Value.Latitude, b.Value.Longitude);
         return Result<Distance>.Ok(new Distance(a.Value, b.Value,

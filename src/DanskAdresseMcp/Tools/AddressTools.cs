@@ -69,7 +69,10 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
 
         return RunAsync(nameof(GetDistanceByAddresses),
             t => addresses.GetDistanceAsync(fromAddress, toAddress, t),
-            e => e.Kind == ErrorKind.NotFound ? e.Message + " Try SearchAddresses and pass the id instead." : e.Message, ct);
+            // Free text that matched nothing: search, then pass an id. An unknown id: search for a valid one, as in GetAddress.
+            e => e.Kind != ErrorKind.NotFound ? e.Message
+                : Guid.TryParse(e.Input, out _) ? e.Message + SearchHint
+                : e.Message + " Try SearchAddresses and pass the id instead.", ct);
     }
 
     /// <summary>

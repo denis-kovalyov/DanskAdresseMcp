@@ -191,6 +191,21 @@ public class AddressToolsTests
     }
 
     [Fact]
+    public async Task GetDistanceByAddresses_suggests_a_search_for_an_unknown_id()
+    {
+        const string unknownId = "11111111-2222-3333-4444-555555555555";
+        // The unknown id is not found as an address or as an access address; the other address resolves normally.
+        var tools = Create(FakeHttpHandler.Routes(
+            (unknownId, HttpStatusCode.NotFound, Fixture.Read("dawa-error-404-unknown-id.json")),
+            ("/dawa/adresser/" + AddressId, HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"))));
+
+        var message = Error(await tools.GetDistanceByAddresses(unknownId, AddressId, Ct));
+
+        Assert.Equal($"Could not resolve the first address '{unknownId}': No address or access address has the id {unknownId}. " +
+                     "Use SearchAddresses to find one.", message);
+    }
+
+    [Fact]
     public async Task A_call_over_the_tool_timeout_returns_a_readable_error()
     {
         var tools = Create(FakeHttpHandler.Hanging(), toolTimeoutSeconds: 1);

@@ -4,8 +4,8 @@ namespace DanskAdresseMcp.Common;
 
 public enum ErrorKind { InvalidInput, NotFound, Upstream, Timeout }
 
-/// <summary>What went wrong, worded so that the caller can fix it.</summary>
-public sealed record Error(ErrorKind Kind, string Message);
+/// <summary>What went wrong, worded so that the caller can fix it. Input: which of several inputs failed, if known.</summary>
+public sealed record Error(ErrorKind Kind, string Message, string? Input = null);
 
 /// <summary>Either a value or an error. Expected failures are values, not exceptions.</summary>
 public readonly record struct Result<T>(T? Value, Error? Error)
