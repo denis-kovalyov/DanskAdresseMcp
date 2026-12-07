@@ -10,6 +10,8 @@ earlier review. When a review finds a new kind of problem, add one line here.
 - One class per external API does HTTP (`DawaClient`, …). No `HttpClient` use anywhere else.
 - Upstream JSON is parsed into typed DTOs; no `JsonNode` walking. Upstream coordinates `[lon, lat]` are mapped
   in exactly one place.
+- System.Text.Json doesn't apply nullability to collection elements, and `RespectRequiredConstructorParameters` makes
+  every parameter without a default required: parse list items one by one; give optional DTO parameters `= null`.
 - Tools return our own output model serialized with `Json.Options`; never raw upstream JSON.
 
 ## Errors (ADR 0004)
@@ -60,6 +62,13 @@ earlier review. When a review finds a new kind of problem, add one line here.
 - No API keys or personal data in fixtures, including residential addresses (an address with a door, or any address
   that identifies someone's home). Units of a public building (floor, no door) are fine. Fixtures trimmed to what tests need.
 - Roughly as many test lines as production lines; `[Theory]` over near-identical `[Fact]`s.
+- A test for a safety mechanism (validation, a guard, a fallback) must fail when that mechanism is removed.
+
+## Build and repository
+
+- The build must work without a `.git` folder (e.g. a ZIP download).
+- Hook scripts are committed as executable (`100755`).
+- Links in README.md are absolute: it is also the NuGet package page.
 
 ## Simplicity
 

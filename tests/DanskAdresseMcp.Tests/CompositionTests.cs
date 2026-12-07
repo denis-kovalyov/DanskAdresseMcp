@@ -88,7 +88,8 @@ public class CompositionTests
         var (services, _) = Build(("DanskAdresseMcp:ToolTimeoutSeconds", seconds));
         using var _ = services;
 
-        var ex = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptions<ServerOptions>>().Value);
+        // The host runs IStartupValidator at startup; it only checks options registered with ValidateOnStart.
+        var ex = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IStartupValidator>().Validate());
         Assert.Contains("DanskAdresseMcp__ToolTimeoutSeconds must be between 1 and 600", ex.Message);
     }
 
