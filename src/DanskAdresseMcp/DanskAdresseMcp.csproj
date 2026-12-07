@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <Configurations>Debug;Release;LocalMcp</Configurations>
     <RuntimeIdentifiers>win-x64;win-arm64;osx-arm64;linux-x64;linux-arm64;linux-musl-x64</RuntimeIdentifiers>
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
@@ -54,5 +55,8 @@
     <Exec Command="dotnet husky install" StandardOutputImportance="Low" StandardErrorImportance="High" WorkingDirectory="$(MSBuildThisFileDirectory)..\.." />
     <Touch Files="$(MSBuildThisFileDirectory)..\..\.husky\_\install.stamp" AlwaysCreate="true" />
   </Target>
+
+  <!-- Optional machine-specific build steps (git-ignored), e.g. copying the build to the folder an MCP client runs. -->
+  <Import Project="$(MSBuildProjectName).local.targets" Condition="Exists('$(MSBuildProjectName).local.targets')" />
 
 </Project>

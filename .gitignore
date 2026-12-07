@@ -427,6 +427,7 @@ FodyWeavers.xsd
 
 # Local settings and secrets
 *.local.json
+*.local.targets
 appsettings.*.local.json
 
 # Claude Code: personal, not shared
