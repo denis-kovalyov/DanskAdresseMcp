@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "description": "Danish addresses for AI assistants: search, reverse geocoding and distances.",
+  "name": "io.github.denis-kovalyov/DanskAdresseMcp",
+  "version": "0.1.0-beta",
+  "packages": [
+    {
+      "registryType": "nuget",
+      "identifier": "DanskAdresseMcp",
+      "version": "0.1.0-beta",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [],
+      "environmentVariables": [
+        {
+          "name": "DkOpenData__DanskAdresseApi__ApiKey",
+          "description": "API key for DanskAdresseAPI (https://danskadresseapi.dk/dashboard/noegler)",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "DanskAdresseMcp__ToolTimeoutSeconds",
+          "description": "Optional time limit in seconds for one tool call (default 50, 1-600); keep it below your MCP client's limit",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/denis-kovalyov/DanskAdresseMcp",
+    "source": "github"
+  }
+}
