@@ -1,0 +1,12 @@
+# Normalize line endings: stored as LF in the repository, checked out per platform/core.autocrlf.
+* text=auto
+
+# Always LF (read by Linux containers / shells)
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+
+# Binary
+*.png  binary
+*.jpg  binary
+*.ico  binary
