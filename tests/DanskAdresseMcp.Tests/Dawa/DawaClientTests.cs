@@ -1,0 +1,174 @@
+using System.Globalization;
+using System.Net;
+using DanskAdresseMcp.Common;
+using DanskAdresseMcp.Dawa;
+using Polly.Timeout;
+
+namespace DanskAdresseMcp.Tests.Dawa;
+
+public class DawaClientTests
+{
+    private const string AddressId = "70865c44-d570-44e7-a6f5-6f7c90add725";
+
+    private static FakeHttpHandler Handler(string scenario) => scenario switch
+    {
+        "200 OK" => FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")),
+        "404" => FakeHttpHandler.Always(HttpStatusCode.NotFound, Fixture.Read("dawa-error-404-unknown-id.json")),
+        "401" => FakeHttpHandler.Always(HttpStatusCode.Unauthorized, Fixture.Read("dawa-error-missing-key.json")),
+        "403 without body" => FakeHttpHandler.Always(HttpStatusCode.Forbidden, ""),
+        "500" => FakeHttpHandler.Always(HttpStatusCode.InternalServerError, "upstream exploded", "text/plain"),
+        "HTML 200" => FakeHttpHandler.Always(HttpStatusCode.OK,
+            "<!DOCTYPE html>\n<html>\n  <body>Maintenance</body>\n</html>", "text/html"),
+        "empty 200" => FakeHttpHandler.Always(HttpStatusCode.OK, ""),
+        "null 200" => FakeHttpHandler.Always(HttpStatusCode.OK, "null"),
+        "array instead of object" => FakeHttpHandler.Always(HttpStatusCode.OK, "[1, 2, 3]"),
+        "object without required fields" => FakeHttpHandler.Always(HttpStatusCode.OK, """{"id": "x"}"""),
+        "unreachable" => FakeHttpHandler.Unreachable(),
+        "resilience timeout" => new FakeHttpHandler((_, _) =>
+            Task.FromException<HttpResponseMessage>(new TimeoutRejectedException())),
+        _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+    };
+
+    [Theory]
+    [InlineData("200 OK", null, null)]
+    [InlineData("404", ErrorKind.NotFound, "404 The resource was not found")]
+    [InlineData("401", ErrorKind.Upstream, "401 Request not authorized.): the API key is missing or invalid. Set DkOpenData__DanskAdresseApi__ApiKey")]
+    [InlineData("403 without body", ErrorKind.Upstream, "(403): the API key is missing or invalid")]
+    [InlineData("500", ErrorKind.Upstream, "returned an error (500)")]
+    [InlineData("HTML 200", ErrorKind.Upstream, "unexpected response: <!DOCTYPE html> <html> <body>Maintenance</body> </html>")]
+    [InlineData("empty 200", ErrorKind.Upstream, "unexpected response: (empty body)")]
+    [InlineData("null 200", ErrorKind.Upstream, "unexpected response: null")]
+    [InlineData("array instead of object", ErrorKind.Upstream, "unexpected response: [1, 2, 3]")]
+    [InlineData("object without required fields", ErrorKind.Upstream, "unexpected response")]
+    [InlineData("unreachable", ErrorKind.Upstream, "not reachable (No such host is known.)")]
+    [InlineData("resilience timeout", ErrorKind.Timeout, "did not answer in time")]
+    public async Task GetAddressAsync_turns_every_response_into_a_result(string scenario, ErrorKind? kind, string? message)
+    {
+        var result = await Handler(scenario).CreateDawaClient().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        if (kind is null)
+        {
+            Assert.True(result.IsOk, result.Error?.Message);
+            return;
+        }
+
+        Assert.False(result.IsOk);
+        Assert.Equal(kind, result.Error.Kind);
+        Assert.Contains(message!, result.Error.Message);
+        Assert.DoesNotContain('\n', result.Error.Message);
+    }
+
+    [Fact]
+    public async Task Unexpected_body_is_cut_to_about_100_characters()
+    {
+        var body = new string('x', 500);
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, body, "text/plain").CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        Assert.EndsWith(new string('x', 100) + "…", result.Error!.Message);
+        Assert.DoesNotContain(new string('x', 101), result.Error.Message);
+    }
+
+    [Fact]
+    public async Task Caller_cancellation_is_thrown()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        var client = FakeHttpHandler.Hanging().CreateDawaClient();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAddressAsync(AddressId, cts.Token));
+    }
+
+    [Fact]
+    public async Task Address_fixture_deserializes()
+    {
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")).CreateDawaClient();
+
+        var a = (await client.GetAddressAsync(AddressId, TestContext.Current.CancellationToken)).Value!;
+
+        Assert.Equal(AddressId, a.Id);
+        Assert.Equal("Rådhuspladsen 1, 1550 København V", a.Adressebetegnelse);
+        Assert.Null(a.Etage);
+        Assert.Null(a.Dør);
+        AssertRaadhuspladsen1AccessAddress(a.Adgangsadresse);
+    }
+
+    [Theory]
+    [InlineData("dawa-access-address-by-id.json")]
+    [InlineData("dawa-reverse-raadhuspladsen.json")]
+    public async Task Access_address_fixtures_deserialize(string fixture)
+    {
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read(fixture)).CreateDawaClient();
+
+        var result = await client.GetAccessAddressAsync("0a3f507a-ec01-32b8-e044-0003ba298018", TestContext.Current.CancellationToken);
+
+        AssertRaadhuspladsen1AccessAddress(result.Value!);
+    }
+
+    [Fact]
+    public async Task Autocomplete_fixture_deserializes()
+    {
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json")).CreateDawaClient();
+
+        var items = (await client.AutocompleteAsync("Rådhuspladsen 1", 5, TestContext.Current.CancellationToken)).Value!;
+
+        Assert.Equal(5, items.Count);
+        var first = items[0];
+        Assert.Equal("Rådhuspladsen 12, 1. 1, 8362 Hørning", first.Tekst);
+        Assert.Equal("60916fb0-af5f-4046-b3c8-4fd95c405291", first.Adresse.Id);
+        Assert.Equal("8362", first.Adresse.Postnr);
+        Assert.Equal("Hørning", first.Adresse.Postnrnavn);
+        Assert.Equal("0746", first.Adresse.Kommunekode);
+        Assert.Equal("89d147d1-b5d2-4e99-aa24-2ce3bfe75973", first.Adresse.Adgangsadresseid);
+        Assert.Equal(10.03525964, first.Adresse.Longitude);
+        Assert.Equal(56.08550026, first.Adresse.Latitude);
+    }
+
+    [Fact]
+    public void Access_point_without_two_coordinates_gives_NaN()
+    {
+        var point = new DawaAccessPoint([12.5]);
+
+        Assert.True(double.IsNaN(point.Latitude));
+        Assert.True(double.IsNaN(point.Longitude));
+    }
+
+    [Fact]
+    public async Task Urls_are_escaped_and_use_invariant_culture_with_x_as_longitude()
+    {
+        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, "{}");
+        var client = handler.CreateDawaClient();
+        var ct = TestContext.Current.CancellationToken;
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("da-DK"); // decimal comma
+        try
+        {
+            await client.AutocompleteAsync("Ny Østergade 3&per_side=99", 7, ct);
+            await client.GetAddressAsync(AddressId, ct);
+            await client.GetAccessAddressAsync("0a3f507a-ec01-32b8-e044-0003ba298018", ct);
+            await client.ReverseAsync(55.6756275, 12.56957768, ct);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+
+        Assert.Equal(
+        [
+            "https://api.danskadresseapi.dk/dawa/adresser/autocomplete?q=Ny%20%C3%98stergade%203%26per_side%3D99&per_side=7",
+            $"https://api.danskadresseapi.dk/dawa/adresser/{AddressId}",
+            "https://api.danskadresseapi.dk/dawa/adgangsadresser/0a3f507a-ec01-32b8-e044-0003ba298018",
+            "https://api.danskadresseapi.dk/dawa/adgangsadresser/reverse?x=12.56957768&y=55.6756275",
+        ], handler.Requests.Select(r => r.RequestUri!.AbsoluteUri));
+    }
+
+    private static void AssertRaadhuspladsen1AccessAddress(DawaAccessAddress a)
+    {
+        Assert.Equal("0a3f507a-ec01-32b8-e044-0003ba298018", a.Id);
+        Assert.Equal("Rådhuspladsen 1, 1550 København V", a.Adressebetegnelse);
+        Assert.Equal(new DawaPostcode("1550", "København V"), a.Postnummer);
+        Assert.Equal(new DawaMunicipality("0101", "København"), a.Kommune);
+        Assert.Equal(12.56957768, a.Adgangspunkt.Longitude);
+        Assert.Equal(55.6756275, a.Adgangspunkt.Latitude);
+    }
+}

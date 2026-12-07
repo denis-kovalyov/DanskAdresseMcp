@@ -1,0 +1,118 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using DanskAdresseMcp.Common;
+using Polly.Timeout;
+
+namespace DanskAdresseMcp.Dawa;
+
+/// <summary>The only class that talks HTTP to DanskAdresseAPI (DAWA-compatible). Failures come back as <see cref="Error"/>.</summary>
+public sealed partial class DawaClient(HttpClient http)
+{
+    /// <summary>The trailing slash matters: relative URLs are resolved against it.</summary>
+    public static readonly Uri BaseAddress = new("https://api.danskadresseapi.dk/dawa/");
+
+    private const string ApiName = "DanskAdresseAPI";
+    private const int SnippetLength = 100;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+    };
+
+    internal Task<Result<IReadOnlyList<DawaAutocompleteItem>>> AutocompleteAsync(string query, int max, CancellationToken ct) =>
+        GetAsync<IReadOnlyList<DawaAutocompleteItem>>(
+            string.Create(CultureInfo.InvariantCulture, $"adresser/autocomplete?q={Uri.EscapeDataString(query)}&per_side={max}"), ct);
+
+    internal Task<Result<DawaAddress>> GetAddressAsync(string id, CancellationToken ct) =>
+        GetAsync<DawaAddress>($"adresser/{Uri.EscapeDataString(id)}", ct);
+
+    internal Task<Result<DawaAccessAddress>> GetAccessAddressAsync(string id, CancellationToken ct) =>
+        GetAsync<DawaAccessAddress>($"adgangsadresser/{Uri.EscapeDataString(id)}", ct);
+
+    // DAWA reverse geocoding takes x = longitude, y = latitude (WGS84).
+    internal Task<Result<DawaAccessAddress>> ReverseAsync(double lat, double lon, CancellationToken ct) =>
+        GetAsync<DawaAccessAddress>(string.Create(CultureInfo.InvariantCulture, $"adgangsadresser/reverse?x={lon}&y={lat}"), ct);
+
+    internal async Task<Result<T>> GetAsync<T>(string relativeUrl, CancellationToken ct)
+    {
+        string body;
+        HttpStatusCode status;
+        try
+        {
+            using var response = await http.GetAsync(relativeUrl, ct);
+            status = response.StatusCode;
+            body = await response.Content.ReadAsStringAsync(ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            return Result<T>.Fail(ErrorKind.Upstream, $"{ApiName} is not reachable ({ex.Message}).");
+        }
+        catch (TimeoutRejectedException)
+        {
+            return Result<T>.Fail(ErrorKind.Timeout, $"{ApiName} did not answer in time.");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // HttpClient.Timeout, not the caller.
+            return Result<T>.Fail(ErrorKind.Timeout, $"{ApiName} did not answer in time.");
+        }
+
+        if ((int)status is < 200 or > 299)
+            return Result<T>.Fail(DescribeFailure(status, body));
+
+        try
+        {
+            var value = JsonSerializer.Deserialize<T>(body, JsonOptions);
+            if (value is not null)
+                return Result<T>.Ok(value);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+        }
+
+        return Result<T>.Fail(ErrorKind.Upstream, $"{ApiName} sent an unexpected response: {Snippet(body)}");
+    }
+
+    private static Error DescribeFailure(HttpStatusCode status, string body)
+    {
+        var code = ((int)status).ToString(CultureInfo.InvariantCulture);
+        var title = TryReadTitle(body);
+        var what = title is null ? code : $"{code} {title}";
+
+        return status switch
+        {
+            HttpStatusCode.NotFound => new Error(ErrorKind.NotFound, $"{ApiName} found nothing ({what})."),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new Error(ErrorKind.Upstream,
+                $"{ApiName} rejected the request ({what}): the API key is missing or invalid. " +
+                "Set DkOpenData__DanskAdresseApi__ApiKey to a key from https://danskadresseapi.dk/dashboard/noegler."),
+            _ => new Error(ErrorKind.Upstream, $"{ApiName} returned an error ({what})."),
+        };
+    }
+
+    private static string? TryReadTitle(string body)
+    {
+        try
+        {
+            var title = JsonSerializer.Deserialize<DawaErrorBody>(body, JsonOptions)?.Title;
+            return string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The start of a body on one line, enough to recognise an HTML page or a proxy message.</summary>
+    private static string Snippet(string body)
+    {
+        var line = Whitespace().Replace(body, " ").Trim();
+        if (line.Length == 0) return "(empty body)";
+        return line.Length <= SnippetLength ? line : line[..SnippetLength] + "…";
+    }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+}

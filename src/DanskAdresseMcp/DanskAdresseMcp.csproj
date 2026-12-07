@@ -20,7 +20,7 @@
 
     <!-- Package metadata. Keep Version in step with both versions in .mcp/server.json. -->
     <PackageId>DanskAdresseMcp</PackageId>
-    <Version>0.0.1-beta</Version>
+    <Version>0.1.0-beta</Version>
     <Authors>Denys Kovalov</Authors>
     <Description>MCP server that gives AI assistants reliable Danish address data: search, address details, reverse geocoding and straight-line distances, backed by DanskAdresseAPI (DAWA-compatible).</Description>
     <PackageTags>AI;MCP;server;stdio;Denmark;DAWA;addresses;geocoding</PackageTags>
