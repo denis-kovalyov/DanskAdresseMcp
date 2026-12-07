@@ -1,11 +1,11 @@
 ---
-description: Post the findings of the last /code-review to a GitHub pull request, each labeled as an AI review
+description: Post the findings of the last /pr-review (or /code-review) to a GitHub pull request, each labeled as an AI review
 argument-hint: <PR number> [which findings to skip, e.g. "except 4 and 7"]
 allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api repos/{owner}/{repo}/pulls/*/reviews --method POST --input *), Bash(git show:*), Bash(git fetch origin pull/*), Read, Write
 ---
 
-Post the findings from the most recent `/code-review` in this conversation to pull request #$ARGUMENTS as ONE GitHub review.
-If there is no review in this conversation yet, stop and say: "Run /code-review <PR number> first."
+Post the findings from the most recent `/pr-review` (or built-in `/code-review`) in this conversation to pull request #$ARGUMENTS as ONE GitHub review.
+If there is no review in this conversation yet, stop and say: "Run /pr-review <PR number> first."
 
 Rules:
 
@@ -17,13 +17,13 @@ Rules:
    on the new side (`"side": "RIGHT"`). A finding whose line is not in the diff goes into the review body instead,
    with its file and line.
 4. The review body starts with the label line, then one sentence: "Automated review generated with Claude Code
-   (/code-review) and posted by the PR author; replies explain what was changed and why.", then a short list of
+   (/pr-review) and posted by the PR author; replies explain what was changed and why.", then a short list of
    any findings that could not be placed inline.
 
 How to post:
 
 - Pick the commit the comments belong to, ONCE, and use it for everything below (`<commit>`):
-  - If this conversation shows which commit `/code-review` reviewed (a head SHA in its output or in a `gh pr view`
+  - If this conversation shows which commit the review covered (a head SHA in its output or in a `gh pr view`
     result it ran), use that commit, even if the PR has moved on since. GitHub then places each comment on that
     version's line and marks it "outdated" where the code changed later.
   - Otherwise use the current head: `gh pr view <PR number> --json headRefOid --jq .headRefOid`, and tell the user

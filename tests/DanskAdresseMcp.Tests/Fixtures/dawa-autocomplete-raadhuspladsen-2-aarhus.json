@@ -1,0 +1,26 @@
+[
+{
+  "tekst": "Rådhuspladsen 2, 2., 8000 Aarhus C",
+  "adresse": {
+    "id": "1148a560-21dc-41ed-87d1-94d1b766f48d",
+    "status": 1,
+    "darstatus": 3,
+    "vejkode": "7005",
+    "vejnavn": "Rådhuspladsen",
+    "adresseringsvejnavn": "Rådhuspladsen",
+    "husnr": "2",
+    "etage": "2",
+    "dør": null,
+    "supplerendebynavn": null,
+    "postnr": "8000",
+    "postnrnavn": "Aarhus C",
+    "stormodtagerpostnr": null,
+    "stormodtagerpostnrnavn": null,
+    "kommunekode": "0751",
+    "adgangsadresseid": "0a3f5096-c91f-32b8-e044-0003ba298018",
+    "x": 10.20320628,
+    "y": 56.15263055,
+    "href": "https://api.danskadresseapi.dk/dawa/adresser/1148a560-21dc-41ed-87d1-94d1b766f48d"
+  }
+}
+]

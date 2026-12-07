@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DanskAdresseMcp/DanskAdresseMcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DanskAdresseMcp.Tests/DanskAdresseMcp.Tests.csproj" />
+  </Folder>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <BuildType Name="LocalMcp" />
+  </Configurations>
+</Solution>

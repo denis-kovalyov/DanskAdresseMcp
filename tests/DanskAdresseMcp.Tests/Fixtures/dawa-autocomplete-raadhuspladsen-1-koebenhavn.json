@@ -1,0 +1,118 @@
+[
+{
+  "tekst": "Rådhuspladsen 1, 1., 1550 København V",
+  "adresse": {
+    "id": "22409c67-8b88-4c44-b4fb-4406762703b1",
+    "status": 1,
+    "darstatus": 3,
+    "vejkode": "6152",
+    "vejnavn": "Rådhuspladsen",
+    "adresseringsvejnavn": "Rådhuspladsen",
+    "husnr": "1",
+    "etage": "1",
+    "dør": null,
+    "supplerendebynavn": null,
+    "postnr": "1550",
+    "postnrnavn": "København V",
+    "stormodtagerpostnr": null,
+    "stormodtagerpostnrnavn": null,
+    "kommunekode": "0101",
+    "adgangsadresseid": "0a3f507a-ec01-32b8-e044-0003ba298018",
+    "x": 12.56957768,
+    "y": 55.6756275,
+    "href": "https://api.danskadresseapi.dk/dawa/adresser/22409c67-8b88-4c44-b4fb-4406762703b1"
+  }
+}, {
+  "tekst": "Rådhuspladsen 1, 1550 København V",
+  "adresse": {
+    "id": "70865c44-d570-44e7-a6f5-6f7c90add725",
+    "status": 1,
+    "darstatus": 3,
+    "vejkode": "6152",
+    "vejnavn": "Rådhuspladsen",
+    "adresseringsvejnavn": "Rådhuspladsen",
+    "husnr": "1",
+    "etage": null,
+    "dør": null,
+    "supplerendebynavn": null,
+    "postnr": "1550",
+    "postnrnavn": "København V",
+    "stormodtagerpostnr": null,
+    "stormodtagerpostnrnavn": null,
+    "kommunekode": "0101",
+    "adgangsadresseid": "0a3f507a-ec01-32b8-e044-0003ba298018",
+    "x": 12.56957768,
+    "y": 55.6756275,
+    "href": "https://api.danskadresseapi.dk/dawa/adresser/70865c44-d570-44e7-a6f5-6f7c90add725"
+  }
+}, {
+  "tekst": "Rådhuspladsen 1, 2., 1550 København V",
+  "adresse": {
+    "id": "26776aa6-724b-448e-aec2-9ff67d6e1129",
+    "status": 1,
+    "darstatus": 3,
+    "vejkode": "6152",
+    "vejnavn": "Rådhuspladsen",
+    "adresseringsvejnavn": "Rådhuspladsen",
+    "husnr": "1",
+    "etage": "2",
+    "dør": null,
+    "supplerendebynavn": null,
+    "postnr": "1550",
+    "postnrnavn": "København V",
+    "stormodtagerpostnr": null,
+    "stormodtagerpostnrnavn": null,
+    "kommunekode": "0101",
+    "adgangsadresseid": "0a3f507a-ec01-32b8-e044-0003ba298018",
+    "x": 12.56957768,
+    "y": 55.6756275,
+    "href": "https://api.danskadresseapi.dk/dawa/adresser/26776aa6-724b-448e-aec2-9ff67d6e1129"
+  }
+}, {
+  "tekst": "Rådhuspladsen 1, 3., 1550 København V",
+  "adresse": {
+    "id": "2da85dcd-6393-4ffa-a963-40e157935220",
+    "status": 1,
+    "darstatus": 3,
+    "vejkode": "6152",
+    "vejnavn": "Rådhuspladsen",
+    "adresseringsvejnavn": "Rådhuspladsen",
+    "husnr": "1",
+    "etage": "3",
+    "dør": null,
+    "supplerendebynavn": null,
+    "postnr": "1550",
+    "postnrnavn": "København V",
+    "stormodtagerpostnr": null,
+    "stormodtagerpostnrnavn": null,
+    "kommunekode": "0101",
+    "adgangsadresseid": "0a3f507a-ec01-32b8-e044-0003ba298018",
+    "x": 12.56957768,
+    "y": 55.6756275,
+    "href": "https://api.danskadresseapi.dk/dawa/adresser/2da85dcd-6393-4ffa-a963-40e157935220"
+  }
+}, {
+  "tekst": "Rådhuspladsen 1, 4., 1550 København V",
+  "adresse": {
+    "id": "5126a698-d5b2-443b-b7dc-b91721752f88",
+    "status": 1,
+    "darstatus": 3,
+    "vejkode": "6152",
+    "vejnavn": "Rådhuspladsen",
+    "adresseringsvejnavn": "Rådhuspladsen",
+    "husnr": "1",
+    "etage": "4",
+    "dør": null,
+    "supplerendebynavn": null,
+    "postnr": "1550",
+    "postnrnavn": "København V",
+    "stormodtagerpostnr": null,
+    "stormodtagerpostnrnavn": null,
+    "kommunekode": "0101",
+    "adgangsadresseid": "0a3f507a-ec01-32b8-e044-0003ba298018",
+    "x": 12.56957768,
+    "y": 55.6756275,
+    "href": "https://api.danskadresseapi.dk/dawa/adresser/5126a698-d5b2-443b-b7dc-b91721752f88"
+  }
+}
+]

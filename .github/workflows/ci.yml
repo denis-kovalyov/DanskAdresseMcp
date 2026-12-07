@@ -9,8 +9,25 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # gitleaks-action lists the commits of a pull request through the API
+
+# Restore would otherwise install the Husky.Net Git hooks, which CI does not need.
+env:
+  HUSKY: 0
 
 jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan every commit in the push or pull request, not only the last one
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false # findings are in the job summary; PR comments would need write access
+
   build-and-test:
     runs-on: ubuntu-latest
     steps:
@@ -23,11 +40,15 @@ jobs:
       - name: Restore
         run: dotnet restore DanskAdresseMcp.slnx
 
+      - name: Check formatting
+        run: dotnet format DanskAdresseMcp.slnx --verify-no-changes --no-restore
+
       - name: Build
         run: dotnet build DanskAdresseMcp.slnx --configuration Release --no-restore
 
+      # Tests run on Microsoft.Testing.Platform (global.json), so the TRX report comes from xUnit's own option.
       - name: Test
-        run: dotnet test DanskAdresseMcp.slnx --configuration Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+        run: dotnet test DanskAdresseMcp.slnx --configuration Release --no-build --report-xunit-trx --results-directory TestResults
 
       - name: Upload test results
         if: always()

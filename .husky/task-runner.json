@@ -1,0 +1,29 @@
+{
+   "$schema": "https://alirezanet.github.io/Husky.Net/schema.json",
+   "tasks": [
+      {
+         "name": "secret-scan",
+         "group": "pre-commit",
+         "command": "sh",
+         "args": [
+            "-c",
+            "command -v gitleaks >/dev/null || { echo 'gitleaks is not installed: winget install gitleaks (Windows) or brew install gitleaks (macOS/Linux).'; exit 1; }; gitleaks git --pre-commit --staged --redact --no-banner --verbose"
+         ]
+      },
+      {
+         "name": "dotnet-format",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [
+            "format",
+            "DanskAdresseMcp.slnx",
+            "--verify-no-changes",
+            "--include",
+            "${staged}"
+         ],
+         "include": [
+            "**/*.cs"
+         ]
+      }
+   ]
+}

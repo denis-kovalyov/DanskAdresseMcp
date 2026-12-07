@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Restore would otherwise install the Husky.Net Git hooks, which CI does not need.
+env:
+  HUSKY: 0
+
+jobs:
+  pack-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Check tag matches version
+        run: |
+          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::Tag ${GITHUB_REF_NAME} does not match csproj version v$v"; exit 1; }
+
+      - name: Test
+        run: dotnet test DanskAdresseMcp.slnx --configuration Release
+
+      # One package per runtime identifier plus a pointer package, all in artifacts/.
+      - name: Pack
+        run: dotnet pack src/DanskAdresseMcp --configuration Release --output artifacts
+
+      - name: Push to NuGet.org
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
