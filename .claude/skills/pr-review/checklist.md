@@ -1,0 +1,66 @@
+# DanskAdresseMcp review checklist
+
+Project rules a reviewer checks. Each comes from CLAUDE.md, an ADR in `docs/decision-records/`, or a bug found in an
+earlier review. When a review finds a new kind of problem, add one line here.
+
+## Layers (ADR 0004, 0005)
+
+- Dependencies point down only: Tools → domain (`Addresses/`, …) → clients (`Dawa/`, …) → `Common/`.
+  Nothing below `Tools/` references `ModelContextProtocol`, tool names or tool parameter names.
+- One class per external API does HTTP (`DawaClient`, …). No `HttpClient` use anywhere else.
+- Upstream JSON is parsed into typed DTOs; no `JsonNode` walking. Upstream coordinates `[lon, lat]` are mapped
+  in exactly one place.
+- Tools return our own output model serialized with `Json.Options`; never raw upstream JSON.
+
+## Errors (ADR 0004)
+
+- Expected failures are `Result<T>` values, never exceptions. Only caller cancellation is thrown.
+- Every exception an HTTP call can raise is turned into an `Error`: `HttpRequestException`, `JsonException`,
+  `NotSupportedException`, `TimeoutRejectedException` **and the other Polly rejections**
+  (`ExecutionRejectedException`: open circuit, rate limiter). An escaping exception is a must-fix.
+- `catch (OperationCanceledException)` distinguishes the caller's token from timeouts.
+- One bad record in a list is skipped, not allowed to fail the whole list; a single requested record that's bad
+  fails with `Upstream`.
+- Error messages tell the model how to fix the input, and name the parameter. Hints only where they're true
+  (e.g. "use SearchAddresses" only for free text).
+
+## Timeouts and resilience (ADR 0006)
+
+- The tool's deadline (`ServerOptions.ToolTimeout`) is the only overall limit. No extra total timeouts inside
+  clients or services.
+- HttpClients get resilience from `Microsoft.Extensions.Http.Resilience`, not hand-written retry loops.
+
+## Configuration and startup
+
+- Settings via `IOptions<T>` with validation (`ValidateOnStart` where a bad value makes the server useless).
+  No `Environment.GetEnvironmentVariable`.
+- No `static` mutable state (caches, semaphores) in services; shared state lives in a singleton registered in DI.
+- stdout is the MCP channel: nothing writes to `Console.Out`.
+
+## Model-facing surface
+
+- `[Description]` texts say what the tool returns, its limits and when to use it; they match the behaviour.
+- Changing or removing a tool, parameter, output field or environment variable is breaking: CHANGELOG
+  **Breaking** entry with what clients must change.
+- Optional extras (e.g. an image) default to off when they cost the model many tokens.
+
+## Formatting and data
+
+- Numbers in URLs and messages use the invariant culture.
+- JSON output keeps æ/ø/å readable (`Json.Options`).
+- Third-party services (OpenStreetMap etc.): identifying User-Agent with the current version, attribution in
+  results, respect their usage policy (caching, concurrency, no hard-coded replaceable URLs).
+
+## Tests (ADR 0008)
+
+- No real API calls; `FakeHttpHandler` only. Happy paths use recorded fixtures; hand-written JSON only for edge cases.
+- Expected values come from the fixture or an independent calculation.
+- Generic HTTP failure handling is tested once on the client; per tool: validation, one error path, one happy path.
+- No API keys or personal data (real private addresses) in fixtures. Fixtures trimmed to what tests need.
+- Roughly as many test lines as production lines; `[Theory]` over near-identical `[Fact]`s.
+
+## Simplicity
+
+- No code for features that don't exist yet; no interfaces or abstractions with a single implementation "for tests".
+- Comments explain *why* in one or two lines; no review history in comments.
+- New dependency or design choice → ADR. User-visible change → one line under `Unreleased` in CHANGELOG.md.

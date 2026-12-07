@@ -74,6 +74,9 @@ Program.cs    host, logging, DI, MCP registration
 
 ## Code review
 
-- Review a PR with the built-in `/code-review <PR number>` (findings stay in the terminal), then post the ones you
-  agree with using `/post-review <PR number> [except …]` (`.claude/commands/post-review.md`). Every posted comment
-  starts with "🤖 Claude Code review", so readers can tell AI findings from the author's replies.
+- Review a PR with `/pr-review <PR number>` (or `/pr-review` for the current branch against `main`): the project
+  skill in `.claude/skills/pr-review/` checks bugs, the rules in its `checklist.md`, tests and docs. Findings stay in
+  the terminal. Then post the ones you agree with using `/post-review <PR number> [except …]`
+  (`.claude/commands/post-review.md`). Every posted comment starts with "🤖 Claude Code review", so readers can tell
+  AI findings from the author's replies.
+- When a review finds a new kind of problem, add one line to `.claude/skills/pr-review/checklist.md`.
