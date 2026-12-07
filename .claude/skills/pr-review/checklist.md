@@ -57,7 +57,8 @@ earlier review. When a review finds a new kind of problem, add one line here.
 - No real API calls; `FakeHttpHandler` only. Happy paths use recorded fixtures; hand-written JSON only for edge cases.
 - Expected values come from the fixture or an independent calculation.
 - Generic HTTP failure handling is tested once on the client; per tool: validation, one error path, one happy path.
-- No API keys or personal data (real private addresses) in fixtures. Fixtures trimmed to what tests need.
+- No API keys or personal data in fixtures, including residential addresses (an address with a door, or any address
+  that identifies someone's home). Units of a public building (floor, no door) are fine. Fixtures trimmed to what tests need.
 - Roughly as many test lines as production lines; `[Theory]` over near-identical `[Fact]`s.
 
 ## Simplicity

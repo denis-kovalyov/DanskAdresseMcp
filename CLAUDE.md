@@ -61,7 +61,8 @@ Program.cs    host, logging, DI, MCP registration
 - Generic HTTP failure handling (status codes, bad JSON, timeouts, unreachable) is tested ONCE, on `DawaClient`.
   Per tool: input validation, one error path, one happy path.
 - Aim for roughly as many lines of tests as of production code; prefer `[Theory]` over many near-identical facts.
-- Never commit an API key or personal data (including real private addresses) in a fixture or test.
+- Never commit an API key or personal data in a fixture or test, including residential addresses (an address with a
+  door, or any address that identifies someone's home). Public buildings, such as Københavns Rådhus, are fine.
 
 ## Adding a tool
 
