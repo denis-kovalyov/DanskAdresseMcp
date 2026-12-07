@@ -21,6 +21,11 @@ jobs:
         with:
           dotnet-version: "11.0.x"
 
+      - name: Check tag matches version
+        run: |
+          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::Tag ${GITHUB_REF_NAME} does not match csproj version v$v"; exit 1; }
+
       - name: Test
         run: dotnet test DanskAdresseMcp.slnx --configuration Release
 

@@ -76,7 +76,8 @@ lists the rules and conventions for contributors and AI assistants.
    `src/DanskAdresseMcp/.mcp/server.json` (a test checks they match), and in the examples in this README and `docs/setup-guide.md`.
 2. In `CHANGELOG.md`, move the `Unreleased` entries under a heading for the new version with today's
    date, and list any breaking changes first.
-3. Commit, then tag and push the tag, e.g. `git tag v0.1.0-beta && git push origin v0.1.0-beta`.
+3. Commit, then tag and push the tag. The tag must be `v` followed by the csproj `<Version>`, e.g. `v0.1.0-beta`
+   (`git tag v0.1.0-beta && git push origin v0.1.0-beta`); the release workflow stops if they differ.
 4. The release workflow packs the server (one package per platform plus a pointer package) and pushes it to NuGet.org.
    It needs the repository secret `NUGET_API_KEY`.
 5. To list the server in the [MCP Registry](https://registry.modelcontextprotocol.io), publish `.mcp/server.json` with
