@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using DanskAdresseMcp.Addresses;
 using DanskAdresseMcp.Dawa;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,7 @@ namespace DanskAdresseMcp;
 
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registers the DanskAdresseAPI client. Needs <see cref="OptionsRegistration.AddServerOptions"/>.</summary>
+    /// <summary>Registers the DanskAdresseAPI client and the address service. Needs <see cref="OptionsRegistration.AddServerOptions"/>.</summary>
     public static IServiceCollection AddDanskAdresse(this IServiceCollection services)
     {
         services.AddHttpClient<DawaClient>((sp, client) =>
@@ -18,6 +19,7 @@ public static class ServiceCollectionExtensions
                     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
             })
             .AddStandardResilienceHandler();
+        services.AddTransient<AddressService>();
 
         return services;
     }

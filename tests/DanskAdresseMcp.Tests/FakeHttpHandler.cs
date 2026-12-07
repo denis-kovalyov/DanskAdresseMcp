@@ -24,6 +24,17 @@ internal sealed class FakeHttpHandler(Func<HttpRequestMessage, CancellationToken
     public static FakeHttpHandler Unreachable() =>
         new((_, _) => Task.FromException<HttpResponseMessage>(new HttpRequestException("No such host is known.")));
 
+    /// <summary>Answers each request from the first route whose text occurs in the URL; an unknown URL fails the test.</summary>
+    public static FakeHttpHandler Routes(params (string UrlContains, HttpStatusCode Status, string Body)[] routes) =>
+        new((request, _) =>
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            foreach (var (part, status, body) in routes)
+                if (url.Contains(part, StringComparison.Ordinal))
+                    return Task.FromResult(Response(status, body));
+            return Task.FromException<HttpResponseMessage>(new InvalidOperationException($"No fake route for {url}"));
+        });
+
     public static HttpResponseMessage Response(HttpStatusCode status, string body, string mediaType = "application/json") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
 
