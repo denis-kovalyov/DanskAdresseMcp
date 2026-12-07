@@ -85,4 +85,4 @@ lists the rules and conventions for contributors and AI assistants.
 
 ## License
 
-[MIT](LICENSE) © Denys Kovalov
+[MIT](https://github.com/denis-kovalyov/DanskAdresseMcp/blob/main/LICENSE) © Denys Kovalov
