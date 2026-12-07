@@ -60,7 +60,7 @@ public class AddressToolsTests
     [InlineData(int.MaxValue, 20)]
     public async Task SearchAddresses_clamps_maxResults(int maxResults, int sent)
     {
-        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json"));
+        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json"));
 
         await Create(handler).SearchAddresses("Rådhuspladsen 1", maxResults, Ct);
 
@@ -70,18 +70,18 @@ public class AddressToolsTests
     [Fact]
     public async Task SearchAddresses_returns_our_output_model()
     {
-        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json")));
+        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json")));
 
         var json = Ok(await tools.SearchAddresses("Rådhuspladsen 1", ct: Ct));
 
         Assert.Equal(5, json.GetArrayLength());
         var first = json[0];
-        Assert.Equal("60916fb0-af5f-4046-b3c8-4fd95c405291", first.GetProperty("id").GetString());
+        Assert.Equal("22409c67-8b88-4c44-b4fb-4406762703b1", first.GetProperty("id").GetString());
         Assert.Equal("address", first.GetProperty("kind").GetString());
-        Assert.Equal("Rådhuspladsen 12, 1. 1, 8362 Hørning", first.GetProperty("text").GetString());
-        Assert.Equal("0746", first.GetProperty("municipalityCode").GetString());
-        Assert.Equal(56.08550026, first.GetProperty("latitude").GetDouble());
-        Assert.Equal(10.03525964, first.GetProperty("longitude").GetDouble());
+        Assert.Equal("Rådhuspladsen 1, 1., 1550 København V", first.GetProperty("text").GetString());
+        Assert.Equal("0101", first.GetProperty("municipalityCode").GetString());
+        Assert.Equal(55.6756275, first.GetProperty("latitude").GetDouble());
+        Assert.Equal(12.56957768, first.GetProperty("longitude").GetDouble());
     }
 
     [Fact]

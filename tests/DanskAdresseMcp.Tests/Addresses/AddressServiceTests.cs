@@ -28,13 +28,13 @@ public class AddressServiceTests
     [Fact]
     public async Task Search_maps_autocomplete_results()
     {
-        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json")));
+        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json")));
 
         var result = await service.SearchAsync("  Rådhuspladsen 1 ", 5, Ct);
 
         Assert.Equal(5, result.Value!.Count);
-        Assert.Equal(new Address("60916fb0-af5f-4046-b3c8-4fd95c405291", "address", "Rådhuspladsen 12, 1. 1, 8362 Hørning",
-            "8362", "Hørning", "0746", null, 56.08550026, 10.03525964), result.Value[0]);
+        Assert.Equal(new Address("22409c67-8b88-4c44-b4fb-4406762703b1", "address", "Rådhuspladsen 1, 1., 1550 København V",
+            "1550", "København V", "0101", null, 55.6756275, 12.56957768), result.Value[0]);
         Assert.EndsWith("autocomplete?q=R%C3%A5dhuspladsen%201&per_side=5", Assert.Single(handler.Requests).RequestUri!.AbsoluteUri);
     }
 
@@ -71,7 +71,7 @@ public class AddressServiceTests
     [InlineData("")]
     public async Task Search_skips_records_without_a_usable_coordinate(string coordinates)
     {
-        var good = JsonNode.Parse(Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json"))!.AsArray()[0]!.ToJsonString();
+        var good = JsonNode.Parse(Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json"))!.AsArray()[0]!.ToJsonString();
         var json = $$$"""
         [{"tekst": "Nullø 1", "adresse": {"id": "x", "postnr": null, "postnrnavn": null,
           "kommunekode": null, "adgangsadresseid": null{{{coordinates}}}}}, {{{good}}}]
@@ -80,7 +80,7 @@ public class AddressServiceTests
 
         var result = await service.SearchAsync("Rådhuspladsen 1", 5, Ct);
 
-        Assert.Equal("Rådhuspladsen 12, 1. 1, 8362 Hørning", Assert.Single(result.Value!).Text); // the fixture's first record
+        Assert.Equal("Rådhuspladsen 1, 1., 1550 København V", Assert.Single(result.Value!).Text); // the fixture's first record
     }
 
     [Fact]

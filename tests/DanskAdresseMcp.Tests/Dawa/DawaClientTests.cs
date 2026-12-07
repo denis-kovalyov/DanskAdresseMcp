@@ -112,20 +112,20 @@ public class DawaClientTests
     [Fact]
     public async Task Autocomplete_fixture_deserializes()
     {
-        var client = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json")).CreateDawaClient();
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json")).CreateDawaClient();
 
         var items = (await client.AutocompleteAsync("Rådhuspladsen 1", 5, TestContext.Current.CancellationToken)).Value!;
 
         Assert.Equal(5, items.Count);
         var first = items[0];
-        Assert.Equal("Rådhuspladsen 12, 1. 1, 8362 Hørning", first.Tekst);
-        Assert.Equal("60916fb0-af5f-4046-b3c8-4fd95c405291", first.Adresse.Id);
-        Assert.Equal("8362", first.Adresse.Postnr);
-        Assert.Equal("Hørning", first.Adresse.Postnrnavn);
-        Assert.Equal("0746", first.Adresse.Kommunekode);
-        Assert.Equal("89d147d1-b5d2-4e99-aa24-2ce3bfe75973", first.Adresse.Adgangsadresseid);
-        Assert.Equal(10.03525964, first.Adresse.Longitude);
-        Assert.Equal(56.08550026, first.Adresse.Latitude);
+        Assert.Equal("Rådhuspladsen 1, 1., 1550 København V", first.Tekst);
+        Assert.Equal("22409c67-8b88-4c44-b4fb-4406762703b1", first.Adresse.Id);
+        Assert.Equal("1550", first.Adresse.Postnr);
+        Assert.Equal("København V", first.Adresse.Postnrnavn);
+        Assert.Equal("0101", first.Adresse.Kommunekode);
+        Assert.Equal("0a3f507a-ec01-32b8-e044-0003ba298018", first.Adresse.Adgangsadresseid);
+        Assert.Equal(12.56957768, first.Adresse.Longitude);
+        Assert.Equal(55.6756275, first.Adresse.Latitude);
     }
 
     [Theory]
