@@ -60,7 +60,7 @@ Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
 |---|---|---|
 | `InvalidInput` | Empty text, not a UUID, invalid or non-Danish coordinate | What is wrong and an example of a valid value |
 | `NotFound` | DAWA 404, no autocomplete match, nearest address more than 3 km away | That nothing was found, plus "use SearchAddresses" where that helps |
-| `Upstream` | Unreachable API, 401/403 (missing or bad key), other non-2xx, unexpected body, unusable coordinate | What the API answered; for 401/403 which environment variable to set |
+| `Upstream` | Unreachable API, 401/403 (missing or bad key), other non-2xx, unexpected body, unusable coordinate, open circuit breaker or rate-limiter rejection | What the API answered; for 401/403 which environment variable to set; for an open circuit, to try again in a minute |
 | `Timeout` | Resilience timeout or `HttpClient` timeout | That the API did not answer in time, "try again in a minute" |
 
 Expiry of the tool's own deadline is turned into a tool error in `RunAsync`. Only the client's own cancellation is

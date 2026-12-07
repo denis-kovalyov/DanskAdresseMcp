@@ -210,6 +210,15 @@ public class AddressToolsTests
     }
 
     [Fact]
+    public async Task An_open_circuit_is_a_tool_error_not_an_exception()
+    {
+        var tools = Create(new FakeHttpHandler((_, _) =>
+            Task.FromException<HttpResponseMessage>(new Polly.CircuitBreaker.BrokenCircuitException())));
+
+        Assert.Contains("temporarily unavailable", Error(await tools.SearchAddresses("Rådhuspladsen 1", ct: Ct)));
+    }
+
+    [Fact]
     public async Task Caller_cancellation_is_thrown_with_the_callers_token()
     {
         using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));

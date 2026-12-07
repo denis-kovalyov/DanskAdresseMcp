@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using DanskAdresseMcp.Common;
 using DanskAdresseMcp.Dawa;
+using Polly.CircuitBreaker;
 using Polly.Timeout;
 
 namespace DanskAdresseMcp.Tests.Dawa;
@@ -26,6 +27,8 @@ public class DawaClientTests
         "unreachable" => FakeHttpHandler.Unreachable(),
         "resilience timeout" => new FakeHttpHandler((_, _) =>
             Task.FromException<HttpResponseMessage>(new TimeoutRejectedException())),
+        "circuit open" => new FakeHttpHandler((_, _) =>
+            Task.FromException<HttpResponseMessage>(new BrokenCircuitException())),
         _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
     };
 
@@ -42,6 +45,7 @@ public class DawaClientTests
     [InlineData("object without required fields", ErrorKind.Upstream, "unexpected response")]
     [InlineData("unreachable", ErrorKind.Upstream, "not reachable (No such host is known.)")]
     [InlineData("resilience timeout", ErrorKind.Timeout, "did not answer in time")]
+    [InlineData("circuit open", ErrorKind.Upstream, "temporarily unavailable (too many failed requests); try again in a minute.")]
     public async Task GetAddressAsync_turns_every_response_into_a_result(string scenario, ErrorKind? kind, string? message)
     {
         var result = await Handler(scenario).CreateDawaClient().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);

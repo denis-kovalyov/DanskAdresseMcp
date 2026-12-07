@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DanskAdresseMcp.Common;
+using Polly;
 using Polly.Timeout;
 
 namespace DanskAdresseMcp.Dawa;
@@ -53,6 +54,12 @@ public sealed partial class DawaClient(HttpClient http)
         catch (TimeoutRejectedException)
         {
             return Result<T>.Fail(ErrorKind.Timeout, $"{ApiName} did not answer in time.");
+        }
+        catch (ExecutionRejectedException)
+        {
+            // Circuit breaker or rate limiter of the standard resilience handler.
+            return Result<T>.Fail(ErrorKind.Upstream,
+                $"{ApiName} is temporarily unavailable (too many failed requests); try again in a minute.");
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
