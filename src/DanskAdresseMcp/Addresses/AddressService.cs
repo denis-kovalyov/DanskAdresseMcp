@@ -24,9 +24,9 @@ public sealed class AddressService(DawaClient dawa)
         var found = await dawa.AutocompleteAsync(query.Trim(), max, ct);
         if (!found.IsOk) return Result<IReadOnlyList<Address>>.Fail(found.Error);
 
-        // Skip records without a usable coordinate: one bad record should not hide the good matches.
+        // Skip unreadable records and those without a usable coordinate: one bad record should not hide the good matches.
         var addresses = found.Value
-            .Select(item => Checked(FromAutocomplete(item)))
+            .Select(Checked)
             .Where(address => address.IsOk)
             .Select(address => address.Value!)
             .ToList();
@@ -103,7 +103,7 @@ public sealed class AddressService(DawaClient dawa)
         if (found.Value.Count == 0)
             return Result<Address>.Fail(ErrorKind.NotFound, $"No Danish address matches '{input}'.");
 
-        return Checked(FromAutocomplete(found.Value[0]));
+        return Checked(found.Value[0]);
     }
 
     public async Task<Result<Distance>> GetDistanceAsync(string from, string to, CancellationToken ct)
@@ -141,6 +141,12 @@ public sealed class AddressService(DawaClient dawa)
     private static Address FromAutocomplete(DawaAutocompleteItem item) =>
         new(item.Adresse.Id, "address", item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn, item.Adresse.Kommunekode,
             MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN);
+
+    /// <summary>An autocomplete record the API sent but we could not read is unusable, like one without a coordinate.</summary>
+    private static Result<Address> Checked(DawaAutocompleteItem? item) =>
+        item is null
+            ? Result<Address>.Fail(ErrorKind.Upstream, "DanskAdresseAPI sent an address record that could not be read.")
+            : Checked(FromAutocomplete(item));
 
     /// <summary>Rejects records whose coordinate would give wrong distances or a wrong place.</summary>
     private static Result<Address> Checked(Address a) =>

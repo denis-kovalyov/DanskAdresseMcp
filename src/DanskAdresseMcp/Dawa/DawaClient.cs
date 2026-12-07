@@ -23,9 +23,18 @@ public sealed partial class DawaClient(HttpClient http)
         RespectRequiredConstructorParameters = true,
     };
 
-    internal Task<Result<IReadOnlyList<DawaAutocompleteItem>>> AutocompleteAsync(string query, int max, CancellationToken ct) =>
-        GetAsync<IReadOnlyList<DawaAutocompleteItem>>(
+    /// <summary>
+    /// One item per record the API returned; an item that is null or can't be read is null, so one bad record
+    /// doesn't fail the list (System.Text.Json doesn't check nullability of list elements).
+    /// </summary>
+    internal async Task<Result<IReadOnlyList<DawaAutocompleteItem?>>> AutocompleteAsync(string query, int max, CancellationToken ct)
+    {
+        var found = await GetAsync<IReadOnlyList<JsonElement>>(
             string.Create(CultureInfo.InvariantCulture, $"adresser/autocomplete?q={Uri.EscapeDataString(query)}&per_side={max}"), ct);
+        if (!found.IsOk) return Result<IReadOnlyList<DawaAutocompleteItem?>>.Fail(found.Error);
+
+        return Result<IReadOnlyList<DawaAutocompleteItem?>>.Ok(found.Value.Select(TryRead<DawaAutocompleteItem>).ToList());
+    }
 
     internal Task<Result<DawaAddress>> GetAddressAsync(string id, CancellationToken ct) =>
         GetAsync<DawaAddress>($"adresser/{Uri.EscapeDataString(id)}", ct);
@@ -97,6 +106,18 @@ public sealed partial class DawaClient(HttpClient http)
                 "Set DkOpenData__DanskAdresseApi__ApiKey to a key from https://danskadresseapi.dk/dashboard/noegler."),
             _ => new Error(ErrorKind.Upstream, $"{ApiName} returned an error ({what})."),
         };
+    }
+
+    private static T? TryRead<T>(JsonElement element) where T : class
+    {
+        try
+        {
+            return element.Deserialize<T>(JsonOptions);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private static string? TryReadTitle(string body)

@@ -2,17 +2,18 @@ using System.Text.Json.Serialization;
 
 namespace DanskAdresseMcp.Dawa;
 
-// Only the DAWA fields we use. Non-nullable members are required: a response without them is "unexpected".
-// Coordinates may be null or missing (hence the defaults), so one record without them doesn't break a whole
-// list; callers reject that record.
+// Only the DAWA fields we use. With RespectRequiredConstructorParameters every constructor parameter without a
+// default is required, and RespectNullableAnnotations rejects null for a non-nullable one: a record without them is
+// "unexpected". Every nullable parameter defaults to null, so a missing optional key or a missing coordinate is
+// allowed; callers reject a record without a usable coordinate.
 
 /// <summary>Access address (adgangsadresse): <c>adgangsadresser/{id}</c> and <c>adgangsadresser/reverse</c>.</summary>
 internal sealed record DawaAccessAddress(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("adressebetegnelse")] string Adressebetegnelse,
-    [property: JsonPropertyName("postnummer")] DawaPostcode? Postnummer,
-    [property: JsonPropertyName("kommune")] DawaMunicipality? Kommune,
-    [property: JsonPropertyName("adgangspunkt")] DawaAccessPoint Adgangspunkt);
+    [property: JsonPropertyName("adgangspunkt")] DawaAccessPoint Adgangspunkt,
+    [property: JsonPropertyName("postnummer")] DawaPostcode? Postnummer = null,
+    [property: JsonPropertyName("kommune")] DawaMunicipality? Kommune = null);
 
 internal sealed record DawaPostcode(
     [property: JsonPropertyName("nr")] string Nr,
@@ -34,9 +35,9 @@ internal sealed record DawaAccessPoint(
 internal sealed record DawaAddress(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("adressebetegnelse")] string Adressebetegnelse,
-    [property: JsonPropertyName("etage")] string? Etage,
-    [property: JsonPropertyName("dør")] string? Dør,
-    [property: JsonPropertyName("adgangsadresse")] DawaAccessAddress Adgangsadresse);
+    [property: JsonPropertyName("adgangsadresse")] DawaAccessAddress Adgangsadresse,
+    [property: JsonPropertyName("etage")] string? Etage = null,
+    [property: JsonPropertyName("dør")] string? Dør = null);
 
 /// <summary>One suggestion from <c>adresser/autocomplete</c>.</summary>
 internal sealed record DawaAutocompleteItem(
@@ -45,14 +46,14 @@ internal sealed record DawaAutocompleteItem(
 
 internal sealed record DawaAutocompleteAddress(
     [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("postnr")] string? Postnr,
-    [property: JsonPropertyName("postnrnavn")] string? Postnrnavn,
-    [property: JsonPropertyName("kommunekode")] string? Kommunekode,
-    [property: JsonPropertyName("adgangsadresseid")] string? Adgangsadresseid,
+    [property: JsonPropertyName("postnr")] string? Postnr = null,
+    [property: JsonPropertyName("postnrnavn")] string? Postnrnavn = null,
+    [property: JsonPropertyName("kommunekode")] string? Kommunekode = null,
+    [property: JsonPropertyName("adgangsadresseid")] string? Adgangsadresseid = null,
     [property: JsonPropertyName("x")] double? Longitude = null,
     [property: JsonPropertyName("y")] double? Latitude = null);
 
 /// <summary>DAWA error body: <c>{ type, title, details }</c>.</summary>
 internal sealed record DawaErrorBody(
-    [property: JsonPropertyName("type")] string? Type,
-    [property: JsonPropertyName("title")] string? Title);
+    [property: JsonPropertyName("type")] string? Type = null,
+    [property: JsonPropertyName("title")] string? Title = null);

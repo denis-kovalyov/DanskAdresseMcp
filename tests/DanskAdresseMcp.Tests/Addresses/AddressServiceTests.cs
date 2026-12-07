@@ -51,13 +51,16 @@ public class AddressServiceTests
         Assert.Empty(handler.Requests);
     }
 
-    [Fact]
-    public async Task Search_rejects_a_record_with_an_unusable_coordinate()
+    // Records the API sent but we can't use: no usable coordinate, or not readable at all.
+    private const string ZeroCoordinate = """{"tekst": "Nullø 1", "adresse": {"id": "x", "x": 0, "y": 0}}""";
+    private const string NullAdresse = """{"tekst": "Nullø 2", "adresse": null}""";
+    private const string TextCoordinate = """{"tekst": "Nullø 3", "adresse": {"id": "z", "x": "12.5", "y": 55.6}}""";
+
+    [Theory]
+    [InlineData("[" + ZeroCoordinate + "]")]
+    [InlineData("[null, " + NullAdresse + ", " + TextCoordinate + "]")]
+    public async Task Search_rejects_a_list_of_only_unusable_records(string json)
     {
-        const string json = """
-            [{"tekst": "Nullø 1", "adresse": {"id": "x", "postnr": null, "postnrnavn": null,
-              "kommunekode": null, "adgangsadresseid": null, "x": 0, "y": 0}}]
-            """;
         var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, json));
 
         var result = await service.SearchAsync("Nullø", 5, Ct);
@@ -81,6 +84,32 @@ public class AddressServiceTests
         var result = await service.SearchAsync("Rådhuspladsen 1", 5, Ct);
 
         Assert.Equal("Rådhuspladsen 1, 1., 1550 København V", Assert.Single(result.Value!).Text); // the fixture's first record
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData(NullAdresse)]
+    [InlineData(TextCoordinate)]
+    public async Task Search_skips_records_that_cannot_be_read(string bad)
+    {
+        var good = JsonNode.Parse(Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json"))!.AsArray()[0]!.ToJsonString();
+        var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, $"[{bad}, {good}]"));
+
+        var result = await service.SearchAsync("Rådhuspladsen 1", 5, Ct);
+
+        Assert.Equal("Rådhuspladsen 1, 1., 1550 København V", Assert.Single(result.Value!).Text); // the fixture's first record
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData(ZeroCoordinate)]
+    public async Task Resolve_fails_when_the_best_match_is_unusable(string first)
+    {
+        var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, $"[{first}]"));
+
+        var result = await service.ResolveAsync("Nullø 1", Ct);
+
+        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
     }
 
     [Fact]

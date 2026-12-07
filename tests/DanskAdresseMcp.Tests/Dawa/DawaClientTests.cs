@@ -117,7 +117,8 @@ public class DawaClientTests
         var items = (await client.AutocompleteAsync("Rådhuspladsen 1", 5, TestContext.Current.CancellationToken)).Value!;
 
         Assert.Equal(5, items.Count);
-        var first = items[0];
+        Assert.All(items, Assert.NotNull);
+        var first = items[0]!;
         Assert.Equal("Rådhuspladsen 1, 1., 1550 København V", first.Tekst);
         Assert.Equal("22409c67-8b88-4c44-b4fb-4406762703b1", first.Adresse.Id);
         Assert.Equal("1550", first.Adresse.Postnr);
@@ -126,6 +127,39 @@ public class DawaClientTests
         Assert.Equal("0a3f507a-ec01-32b8-e044-0003ba298018", first.Adresse.Adgangsadresseid);
         Assert.Equal(12.56957768, first.Adresse.Longitude);
         Assert.Equal(55.6756275, first.Adresse.Latitude);
+    }
+
+    [Fact]
+    public async Task Autocomplete_reads_items_one_by_one_and_keeps_the_count()
+    {
+        const string json = """
+            [null,
+             {"tekst": "Nullø 1", "adresse": {"id": "a", "x": 12.5, "y": 55.6}},
+             {"tekst": "Nullø 2", "adresse": null},
+             {"tekst": "Nullø 3", "adresse": {"id": "c", "x": "12.5", "y": 55.6}},
+             {"adresse": {"id": "d"}}]
+            """;
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, json).CreateDawaClient();
+
+        var items = (await client.AutocompleteAsync("Nullø", 5, TestContext.Current.CancellationToken)).Value!;
+
+        Assert.Equal(5, items.Count);
+        Assert.Equal([null, "a", null, null, null], items.Select(i => i?.Adresse.Id));
+        // Missing optional keys (postnr, adgangsadresseid, ...) are null, not an error.
+        Assert.Null(items[1]!.Adresse.Adgangsadresseid);
+        Assert.Null(items[1]!.Adresse.Postnr);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"tekst": "Nullø 1"}""")]
+    public async Task Autocomplete_body_that_is_not_an_array_is_unexpected(string body)
+    {
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, body).CreateDawaClient();
+
+        var result = await client.AutocompleteAsync("Nullø", 5, TestContext.Current.CancellationToken);
+
+        Assert.Contains("unexpected response", result.Error!.Message);
     }
 
     [Theory]
