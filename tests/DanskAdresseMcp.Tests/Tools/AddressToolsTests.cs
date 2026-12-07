@@ -1,9 +1,13 @@
+using System.ComponentModel;
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DanskAdresseMcp.Addresses;
 using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace DanskAdresseMcp.Tests.Tools;
 
@@ -29,6 +33,23 @@ public class AddressToolsTests
     {
         Assert.NotEqual(true, result.IsError);
         return JsonDocument.Parse(Text(result)).RootElement;
+    }
+
+    [Fact]
+    public void Tools_are_published_under_the_names_their_descriptions_use()
+    {
+        var tools = typeof(AddressTools).GetMethods()
+            .Select(m => (Method: m, Tool: m.GetCustomAttribute<McpServerToolAttribute>()))
+            .Where(t => t.Tool is not null)
+            .ToList();
+        var names = tools.Select(t => t.Tool!.Name).ToList();
+
+        Assert.Equal(["SearchAddresses", "GetAddress", "FindAddressByCoordinates", "GetDistanceByAddresses"], names);
+        Assert.Equal(tools.Select(t => t.Method.Name), names);
+        var mentioned = tools
+            .SelectMany(t => Regex.Matches(t.Method.GetCustomAttribute<DescriptionAttribute>()!.Description, @"\b(?:Search|Get|Find)[A-Z]\w+"))
+            .Select(m => m.Value);
+        Assert.All(mentioned, name => Assert.Contains(name, names));
     }
 
     [Theory]

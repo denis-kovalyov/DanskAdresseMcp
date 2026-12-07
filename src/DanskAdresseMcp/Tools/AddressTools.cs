@@ -9,6 +9,7 @@ using ModelContextProtocol.Server;
 
 namespace DanskAdresseMcp.Tools;
 
+// Tool names are set explicitly: descriptions and error hints refer to them by these names.
 [McpServerToolType]
 public sealed class AddressTools(AddressService addresses, IOptions<ServerOptions> options)
 {
@@ -18,7 +19,7 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
     private const string SearchHint = " Use SearchAddresses to find one.";
     private const string RetryHint = " Try again in a minute.";
 
-    [McpServerTool, Description("Search Danish addresses by free text (autocomplete), e.g. 'Rådhuspladsen 1'. Returns matching addresses with ids.")]
+    [McpServerTool(Name = nameof(SearchAddresses)), Description("Search Danish addresses by free text (autocomplete), e.g. 'Rådhuspladsen 1'. Returns matching addresses with ids.")]
     public Task<CallToolResult> SearchAddresses(
         [Description("Free-text address, street name or partial address")] string query,
         [Description("Maximum number of suggestions (1-20)")] int maxResults = 5,
@@ -27,7 +28,7 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
             t => addresses.SearchAsync(query, Math.Clamp(maxResults, MinSearchResults, MaxSearchResults), t),
             e => e.Message, ct);
 
-    [McpServerTool, Description(
+    [McpServerTool(Name = nameof(GetAddress)), Description(
         "Get full details (postcode, municipality, coordinates) for one address by its id (UUID): " +
         "an address id from SearchAddresses or an access-address id from FindAddressByCoordinates.")]
     public Task<CallToolResult> GetAddress(
@@ -37,7 +38,7 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
             t => addresses.GetByIdAsync(id, t),
             e => e.Kind is ErrorKind.InvalidInput or ErrorKind.NotFound ? e.Message + SearchHint : e.Message, ct);
 
-    [McpServerTool, Description(
+    [McpServerTool(Name = nameof(FindAddressByCoordinates)), Description(
         "Find the nearest Danish address to a WGS84 coordinate (reverse geocoding). The coordinate must be in Denmark " +
         "(latitude about 54.5-57.8, longitude about 8-15.2); pass latitude first. Returns the access address " +
         "(adgangsadresse, the building entrance); its id works with GetAddress and GetDistanceByAddresses. " +
@@ -50,7 +51,7 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
             t => addresses.ReverseAsync(latitude, longitude, t),
             e => e.Message, ct);
 
-    [McpServerTool, Description(
+    [McpServerTool(Name = nameof(GetDistanceByAddresses)), Description(
         "Calculate the straight-line (great-circle / as-the-crow-flies) distance between two Danish addresses. " +
         "Each address can be an address id (UUID) from SearchAddresses, an access-address id from FindAddressByCoordinates, " +
         "or free text, e.g. 'Rådhuspladsen 1, 1550 København V'. " +
