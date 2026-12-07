@@ -16,6 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the next step can tell whether the tag is on main
+
+      - name: Check the tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::Tag ${GITHUB_REF_NAME} is not on main"; exit 1; }
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -33,5 +39,21 @@ jobs:
       - name: Pack
         run: dotnet pack src/DanskAdresseMcp --configuration Release --output artifacts
 
-      - name: Push to NuGet.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+      # Runtime packages first, the pointer package last: a failed runtime push must never leave a published pointer
+      # package that points to a missing runtime package. --skip-duplicate makes a re-run after a partial failure safe.
+      - name: Push the runtime packages to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
+          for package in artifacts/*.nupkg; do
+            [ "$package" = "artifacts/DanskAdresseMcp.$v.nupkg" ] && continue
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
+
+      - name: Push the pointer package to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
+          dotnet nuget push "artifacts/DanskAdresseMcp.$v.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
