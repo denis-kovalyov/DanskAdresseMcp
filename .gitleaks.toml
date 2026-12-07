@@ -1,0 +1,7 @@
+# gitleaks configuration: the default rules, plus known false positives.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public DAWA access-address id of Københavns Rådhus, used as test data and as an example in error messages"
+regexes = ['''^0a3f507a-ec01-32b8-e044-0003ba298018$''']

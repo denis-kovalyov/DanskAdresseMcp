@@ -47,4 +47,12 @@
     <PackageReference Include="ModelContextProtocol" Version="2.1.0" />
   </ItemGroup>
 
+  <!-- Installs the Husky.Net Git hooks (.husky/) for every clone on restore. CI sets HUSKY=0 to skip it. -->
+  <Target Name="Husky" BeforeTargets="Restore;CollectPackageReferences" Condition="'$(HUSKY)' != 0"
+          Inputs="$(MSBuildThisFileDirectory)..\..\dotnet-tools.json" Outputs="$(MSBuildThisFileDirectory)..\..\.husky\_\install.stamp">
+    <Exec Command="dotnet tool restore" StandardOutputImportance="Low" StandardErrorImportance="High" />
+    <Exec Command="dotnet husky install" StandardOutputImportance="Low" StandardErrorImportance="High" WorkingDirectory="$(MSBuildThisFileDirectory)..\.." />
+    <Touch Files="$(MSBuildThisFileDirectory)..\..\.husky\_\install.stamp" AlwaysCreate="true" />
+  </Target>
+
 </Project>
