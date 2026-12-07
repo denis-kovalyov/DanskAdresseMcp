@@ -26,6 +26,7 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false # findings are in the job summary; PR comments would need write access
 
   build-and-test:
     runs-on: ubuntu-latest
