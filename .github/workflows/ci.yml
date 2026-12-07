@@ -23,11 +23,15 @@ jobs:
       - name: Restore
         run: dotnet restore DanskAdresseMcp.slnx
 
+      - name: Check formatting
+        run: dotnet format DanskAdresseMcp.slnx --verify-no-changes --no-restore
+
       - name: Build
         run: dotnet build DanskAdresseMcp.slnx --configuration Release --no-restore
 
+      # Tests run on Microsoft.Testing.Platform (global.json), so the TRX report comes from xUnit's own option.
       - name: Test
-        run: dotnet test DanskAdresseMcp.slnx --configuration Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+        run: dotnet test DanskAdresseMcp.slnx --configuration Release --no-build --report-xunit-trx --results-directory TestResults
 
       - name: Upload test results
         if: always()
