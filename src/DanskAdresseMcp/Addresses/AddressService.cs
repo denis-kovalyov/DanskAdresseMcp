@@ -24,13 +24,16 @@ public sealed class AddressService(DawaClient dawa)
         var found = await dawa.AutocompleteAsync(query.Trim(), max, ct);
         if (!found.IsOk) return Result<IReadOnlyList<Address>>.Fail(found.Error);
 
-        var addresses = new List<Address>(found.Value.Count);
-        foreach (var item in found.Value)
-        {
-            var address = Checked(FromAutocomplete(item));
-            if (!address.IsOk) return Result<IReadOnlyList<Address>>.Fail(address.Error);
-            addresses.Add(address.Value);
-        }
+        // Skip records without a usable coordinate: one bad record should not hide the good matches.
+        var addresses = found.Value
+            .Select(item => Checked(FromAutocomplete(item)))
+            .Where(address => address.IsOk)
+            .Select(address => address.Value!)
+            .ToList();
+        if (addresses.Count == 0 && found.Value.Count > 0)
+            return Result<IReadOnlyList<Address>>.Fail(ErrorKind.Upstream,
+                "DanskAdresseAPI returned only address records without usable coordinates.");
+
         return Result<IReadOnlyList<Address>>.Ok(addresses);
     }
 
@@ -135,7 +138,7 @@ public sealed class AddressService(DawaClient dawa)
 
     private static Address FromAutocomplete(DawaAutocompleteItem item) =>
         new(item.Adresse.Id, "address", item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn, item.Adresse.Kommunekode,
-            MunicipalityName: null, item.Adresse.Latitude, item.Adresse.Longitude);
+            MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN);
 
     /// <summary>Rejects records whose coordinate would give wrong distances or a wrong place.</summary>
     private static Result<Address> Checked(Address a) =>

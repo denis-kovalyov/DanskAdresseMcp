@@ -128,13 +128,25 @@ public class DawaClientTests
         Assert.Equal(56.08550026, first.Adresse.Latitude);
     }
 
+    [Theory]
+    [InlineData("""{"koordinater": null}""")]
+    [InlineData("{}")]
+    public async Task Access_address_without_coordinates_deserializes_with_NaN(string accessPoint)
+    {
+        var json = $$"""{"id": "x", "adressebetegnelse": "Nullø 1", "postnummer": null, "kommune": null, "adgangspunkt": {{accessPoint}}}""";
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, json).CreateDawaClient();
+
+        var point = (await client.GetAccessAddressAsync("x", TestContext.Current.CancellationToken)).Value!.Adgangspunkt;
+
+        Assert.True(double.IsNaN(point.Latitude) && double.IsNaN(point.Longitude));
+    }
+
     [Fact]
     public void Access_point_without_two_coordinates_gives_NaN()
     {
-        var point = new DawaAccessPoint([12.5]);
+        DawaAccessPoint[] points = [new(null), new([12.5]), new([null, null])];
 
-        Assert.True(double.IsNaN(point.Latitude));
-        Assert.True(double.IsNaN(point.Longitude));
+        Assert.All(points, p => Assert.True(double.IsNaN(p.Latitude) && double.IsNaN(p.Longitude)));
     }
 
     [Fact]

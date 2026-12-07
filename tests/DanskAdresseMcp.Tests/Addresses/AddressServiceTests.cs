@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using DanskAdresseMcp.Addresses;
 using DanskAdresseMcp.Common;
 
@@ -62,7 +63,24 @@ public class AddressServiceTests
         var result = await service.SearchAsync("Nullø", 5, Ct);
 
         Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
-        Assert.Contains("unusable coordinate (0, 0)", result.Error.Message);
+        Assert.Contains("returned only address records without usable coordinates", result.Error.Message);
+    }
+
+    [Theory]
+    [InlineData(""", "x": null, "y": null""")]
+    [InlineData("")]
+    public async Task Search_skips_records_without_a_usable_coordinate(string coordinates)
+    {
+        var good = JsonNode.Parse(Fixture.Read("dawa-autocomplete-raadhuspladsen-1.json"))!.AsArray()[0]!.ToJsonString();
+        var json = $$$"""
+        [{"tekst": "Nullø 1", "adresse": {"id": "x", "postnr": null, "postnrnavn": null,
+          "kommunekode": null, "adgangsadresseid": null{{{coordinates}}}}}, {{{good}}}]
+        """;
+        var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, json));
+
+        var result = await service.SearchAsync("Rådhuspladsen 1", 5, Ct);
+
+        Assert.Equal("Rådhuspladsen 12, 1. 1, 8362 Hørning", Assert.Single(result.Value!).Text); // the fixture's first record
     }
 
     [Fact]
