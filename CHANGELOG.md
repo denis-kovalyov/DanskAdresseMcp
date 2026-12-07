@@ -1,0 +1,24 @@
+# Changelog
+
+High-level changes per released version of DanskAdresseMcp. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
+
+A change is **breaking** when an MCP client or its configuration has to change: a tool, parameter or output field is
+removed or renamed, its meaning or type changes, or an environment variable is renamed or becomes required. Breaking
+changes are listed first, under **Breaking**, with what to do about them.
+
+## [Unreleased]
+
+## [0.1.0-beta] - unreleased
+
+First public version.
+
+### Added
+
+- Tools `SearchAddresses`, `GetAddress`, `FindAddressByCoordinates` and `GetDistanceByAddresses`, backed by
+  DanskAdresseAPI (DAWA-compatible).
+- Configuration through `DkOpenData__DanskAdresseApi__ApiKey` (required) and `DanskAdresseMcp__ToolTimeoutSeconds`.
+- NuGet package that runs with `dnx`, and MCP Registry metadata in `.mcp/server.json`.
+
+[Unreleased]: https://github.com/denis-kovalyov/DanskAdresseMcp/compare/v0.1.0-beta...HEAD
+[0.1.0-beta]: https://github.com/denis-kovalyov/DanskAdresseMcp/releases/tag/v0.1.0-beta

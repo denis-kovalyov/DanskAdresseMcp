@@ -1,0 +1,89 @@
+# Architecture
+
+DanskAdresseMcp is a small MCP server: a .NET generic host that speaks the Model Context Protocol over stdio and
+answers tool calls with data from [DanskAdresseAPI](https://danskadresseapi.dk), a DAWA-compatible address API.
+The reasons behind the main choices are in [decision-records](decision-records/README.md).
+
+## Context
+
+```
+┌──────────────────┐  stdio (JSON-RPC)  ┌──────────────────┐  HTTPS + Bearer key  ┌────────────────────────┐
+│ MCP client       │ ─────────────────▶ │ DanskAdresseMcp  │ ───────────────────▶ │ DanskAdresseAPI        │
+│ (Claude Desktop, │ ◀───────────────── │ (this server)    │ ◀─────────────────── │ api.danskadresseapi.dk │
+│  VS Code, …)     │   tool results     └──────────────────┘   DAWA JSON          │ /dawa/                 │
+└──────────────────┘                     logs → stderr                            └────────────────────────┘
+```
+
+The client starts the server as a child process. stdout carries only MCP messages; every log line goes to stderr.
+
+## Layers
+
+```
+src/DanskAdresseMcp/
+  Tools/        MCP tools: validate input, word errors for the model, shape output, apply the tool timeout
+  Addresses/    domain logic (search, lookup, reverse geocoding, distance) returning Result<T>
+  Dawa/         DawaClient (the only class that does HTTP) and typed DTOs for DAWA JSON
+  Common/       Result<T>/Error, Geo (haversine, Denmark bounding box), JSON output options
+  Options.cs    settings via the Options pattern
+  Program.cs    host, logging, dependency injection, MCP registration
+```
+
+Dependencies point down only: **Tools → Addresses → Dawa → Common**. Only `Tools/` and `Program.cs` reference the MCP
+SDK; nothing below them knows tool names or tool parameter names.
+
+| Layer | Main types | Responsibility |
+|---|---|---|
+| Tools | `AddressTools` | Tool names and `[Description]` prompts, clamping `maxResults`, the per-call deadline, turning `Result<T>` into `CallToolResult`, adding hints such as "use SearchAddresses" |
+| Addresses | `AddressService`, `Address`, `Distance` | Input checks (UUID, coordinate range, inside Denmark, swapped lat/lon), id → address with access-address fallback, free text → best match, distance |
+| Dawa | `DawaClient`, `DawaDtos` | Building URLs (invariant culture), HTTP status → `Error`, parsing JSON into typed DTOs, the `[lon, lat]` → latitude/longitude mapping |
+| Common | `Result<T>`, `Error`, `ErrorKind`, `Geo`, `Json` | Shared types with no outside dependencies |
+
+## A tool call, step by step
+
+Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
+
+1. The MCP SDK deserializes the call and invokes `AddressTools.GetDistanceByAddresses`.
+2. The tool checks that both parameters are non-empty, so the error can name the parameter.
+3. `RunAsync` starts a deadline of `ToolTimeoutSeconds` linked to the client's cancellation token.
+4. `AddressService.GetDistanceAsync` resolves both inputs in parallel: a UUID goes to `GetByIdAsync` (address, then
+   access address on 404), free text to autocomplete with one result.
+5. `DawaClient` sends the GETs through the `HttpClient` with the standard resilience handler (retries, circuit
+   breaker, per-attempt and total timeouts). Any failure becomes an `Error`, never an exception.
+6. Each DAWA record is mapped to `Address` and its coordinate is checked to be inside Denmark.
+7. The service computes the haversine distance and returns `Result<Distance>`.
+8. `RunAsync` serializes the value with `Json.Options` (camelCase, æ/ø/å unescaped), or returns
+   `IsError = true` with the error message plus a hint on what to do next.
+
+## Errors
+
+| `ErrorKind` | Raised when | What the model is told |
+|---|---|---|
+| `InvalidInput` | Empty text, not a UUID, invalid or non-Danish coordinate | What is wrong and an example of a valid value |
+| `NotFound` | DAWA 404, no autocomplete match, nearest address more than 3 km away | That nothing was found, plus "use SearchAddresses" where that helps |
+| `Upstream` | Unreachable API, 401/403 (missing or bad key), other non-2xx, unexpected body, unusable coordinate | What the API answered; for 401/403 which environment variable to set |
+| `Timeout` | Resilience timeout or `HttpClient` timeout | That the API did not answer in time, "try again in a minute" |
+
+Expiry of the tool's own deadline is turned into a tool error in `RunAsync`. Only the client's own cancellation is
+thrown.
+
+## Configuration
+
+`Options.cs` binds two sections; environment variables use `__` for `:`.
+
+| Setting | Section | Notes |
+|---|---|---|
+| `DanskAdresseApiOptions.ApiKey` | `DkOpenData:DanskAdresseApi` | Trimmed; a pasted `Bearer ` prefix is removed. Missing key: the server starts, logs a warning, and the API's 401 is explained on each call |
+| `ServerOptions.ToolTimeoutSeconds` | `DanskAdresseMcp` | 1–600, default 50; validated at startup |
+
+## Packaging
+
+The project is packed as a NuGet package of type `McpServer` (`PackAsTool`), self-contained and single-file, with one
+package per runtime identifier plus a pointer package. Clients run it with `dnx DanskAdresseMcp@<version>`, so users need
+the `dnx` launcher from the .NET 10+ SDK but no .NET runtime. `.mcp/server.json` is the MCP Registry entry; a test keeps
+its versions equal to `<Version>` in the project file.
+
+## Tests
+
+`tests/DanskAdresseMcp.Tests` (xUnit v3 on Microsoft.Testing.Platform) never calls a real API: `FakeHttpHandler`
+replaces the primary HTTP handler. Happy paths use recorded real responses in `Fixtures/`; generic HTTP failures are
+tested once, on `DawaClient`; `CompositionTests` builds the real service registrations with only the handler swapped.

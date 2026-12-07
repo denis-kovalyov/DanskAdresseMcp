@@ -5,7 +5,9 @@ Guidance for Claude Code (and other AI coding assistants) working in this reposi
 ## What this is
 
 A .NET 11 MCP server (stdio transport) that gives AI assistants reliable data about Danish addresses, backed by
-DanskAdresseAPI (DAWA-compatible, https://api.danskadresseapi.dk/dawa/). See README.md for tools and configuration.
+DanskAdresseAPI (DAWA-compatible, https://api.danskadresseapi.dk/dawa/). See README.md for tools,
+`docs/setup-guide.md` for configuration, `docs/architecture.md` for the full design, and `docs/decision-records/`
+for the reasons behind the rules below.
 
 ## Commands
 
@@ -13,6 +15,8 @@ DanskAdresseAPI (DAWA-compatible, https://api.danskadresseapi.dk/dawa/). See REA
 - Test: `dotnet test`
 - Run: `dotnet run --project src/DanskAdresseMcp` (needs `DkOpenData__DanskAdresseApi__ApiKey`)
 - Try the tools: `npx @modelcontextprotocol/inspector dotnet run --project src/DanskAdresseMcp`
+- Format: `dotnet format`. The Husky.Net pre-commit hook (`.husky/task-runner.json`) runs gitleaks and
+  `dotnet format --verify-no-changes` on staged files. Never bypass it with `--no-verify`; fix the cause instead.
 
 ## Architecture
 
@@ -45,6 +49,8 @@ Program.cs    host, logging, DI, MCP registration
 - Format numbers in URLs and messages with the invariant culture.
 - JSON output keeps æ/ø/å readable (`JavaScriptEncoder.UnsafeRelaxedJsonEscaping`).
 - Comments explain *why* in one or two lines. No review history in comments; that belongs in commit messages.
+- A change that users notice gets one line under `Unreleased` in CHANGELOG.md. Changing or removing a tool, parameter,
+  output field or environment variable is breaking: list it under **Breaking** with what clients must change.
 - Don't add code for features that don't exist yet (no unused helpers, no "for later" abstractions).
 
 ## Tests
@@ -62,7 +68,8 @@ Program.cs    host, logging, DI, MCP registration
 1. Add the DTOs and client call in `Dawa/` (or a new client folder for a new API, following the DawaClient pattern).
 2. Add the domain method returning `Result<T>`.
 3. Add the tool method in `Tools/`, register new tool classes with `.WithTools<T>()` in `Program.cs`.
-4. Document it in README.md (tool table) and `.mcp/server.json` (new environment variables).
+4. Document it in README.md (tool table), `.mcp/server.json` and `docs/setup-guide.md` (new environment variables),
+   and under `Unreleased` in CHANGELOG.md. A new dependency or design choice gets an ADR in `docs/decision-records/`.
 5. Add tests as described above.
 
 ## Code review
