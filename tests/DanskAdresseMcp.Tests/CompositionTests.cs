@@ -83,13 +83,14 @@ public class CompositionTests
     [Theory]
     [InlineData("0")]
     [InlineData("601")]
-    public void An_invalid_ToolTimeoutSeconds_fails_validation(string seconds)
+    public async Task An_invalid_ToolTimeoutSeconds_fails_validation(string seconds)
     {
         var (services, _) = Build(("DanskAdresseMcp:ToolTimeoutSeconds", seconds));
-        using var _ = services;
+        await using var _ = services;
 
-        // The host runs IStartupValidator at startup; it only checks options registered with ValidateOnStart.
-        var ex = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IStartupValidator>().Validate());
+        // The host runs the startup validator when it starts; it only checks options registered with ValidateOnStart.
+        var ex = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
         Assert.Contains("DanskAdresseMcp__ToolTimeoutSeconds must be between 1 and 600", ex.Message);
     }
 
