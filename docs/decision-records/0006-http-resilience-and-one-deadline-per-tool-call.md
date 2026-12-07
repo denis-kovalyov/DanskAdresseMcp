@@ -19,6 +19,8 @@ cancellation token.
 ## Consequences
 
 - Retries and timeouts are configured in one place and tested once, on `DawaClient`.
+- A single request gives up after the handler's defaults: 10 s per attempt and 30 s in total. The tool deadline only
+  matters when a call makes several requests, or when it is set below 30 s, so raising it does not help one slow request.
 - When the deadline expires, the model gets a tool error saying the call took too long and to try again, before the
   client's own limit cuts it off. The default stays below the usual client limits.
 - The client's own cancellation is still propagated as an exception, as the MCP SDK expects.

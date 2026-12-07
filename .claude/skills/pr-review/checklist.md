@@ -26,8 +26,9 @@ earlier review. When a review finds a new kind of problem, add one line here.
 
 ## Timeouts and resilience (ADR 0006)
 
-- The tool's deadline (`ServerOptions.ToolTimeout`) is the only overall limit. No extra total timeouts inside
-  clients or services.
+- The tool's deadline (`ServerOptions.ToolTimeout`) is the only limit for a whole tool call. A single HTTP request is
+  limited by the standard resilience handler (10 s per attempt, 30 s per request including retries). Don't add other
+  timeouts in clients or services, and don't describe the tool deadline as if it limited a single request.
 - HttpClients get resilience from `Microsoft.Extensions.Http.Resilience`, not hand-written retry loops.
 
 ## Configuration and startup

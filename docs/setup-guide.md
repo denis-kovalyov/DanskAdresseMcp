@@ -97,6 +97,7 @@ npx @modelcontextprotocol/inspector dnx DanskAdresseMcp@0.1.0-beta --yes
 | Every tool says the API key is missing or invalid | The key is not in the server's `env` block, or it is wrong. Copy it again from the DanskAdresseAPI dashboard |
 | The server does not appear in Claude Desktop | The client was not fully restarted, or you edited a different config file. The Microsoft Store build keeps its config in another folder; open it with Settings → Developer → Edit Config |
 | `dnx` is not found | Install the .NET 10 SDK or later, then restart the client so it sees the new `PATH` |
-| A tool reports that it took longer than N s | DanskAdresseAPI was slow. Try again, or raise `DanskAdresseMcp__ToolTimeoutSeconds` while staying below the client's limit |
+| A tool says DanskAdresseAPI did not answer in time | The API was slow or unavailable. A request gives up after 30 s, retries included. Try again in a minute |
+| A tool says it took longer than N s | The whole call (some tools make several requests) went past `DanskAdresseMcp__ToolTimeoutSeconds`. Try again, or raise the setting while staying below the client's limit |
 | The server exits right after starting | Usually an invalid `DanskAdresseMcp__ToolTimeoutSeconds`. The client's MCP log shows the server's stderr |
 | Building from source fails because `DanskAdresseMcp.exe` is in use | A client is running the server from that build output. Stop the client or build to another folder |
