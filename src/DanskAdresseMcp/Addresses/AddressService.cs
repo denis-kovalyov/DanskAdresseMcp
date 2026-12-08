@@ -26,7 +26,7 @@ public sealed class AddressService(DawaClient dawa)
 
         // Skip unreadable records and those without a usable coordinate: one bad record should not hide the good matches.
         var addresses = found.Value
-            .Select(FromAutocomplete)
+            .Select(CheckedFromAutocomplete)
             .Where(address => address.IsOk)
             .Select(address => address.Value!)
             .ToList();
@@ -104,7 +104,7 @@ public sealed class AddressService(DawaClient dawa)
         if (found.Value.Count == 0)
             return Result<Address>.Fail(ErrorKind.NotFound, $"No Danish address matches '{input}'.");
 
-        return FromAutocomplete(found.Value[0]);
+        return CheckedFromAutocomplete(found.Value[0]);
     }
 
     public async Task<Result<Distance>> GetDistanceAsync(string from, string to, CancellationToken ct)
@@ -142,7 +142,7 @@ public sealed class AddressService(DawaClient dawa)
             a.Kommune?.Navn, a.Adgangspunkt.Latitude, a.Adgangspunkt.Longitude);
 
     /// <summary>A record the API sent but we could not read (null) is unusable, like one without a coordinate.</summary>
-    private static Result<Address> FromAutocomplete(DawaAutocompleteItem? item) =>
+    private static Result<Address> CheckedFromAutocomplete(DawaAutocompleteItem? item) =>
         item is null
             ? Result<Address>.Fail(ErrorKind.UnusableRecord, "DanskAdresseAPI sent an address record that could not be read.")
             : Checked(new Address(item.Adresse.Id, AddressKind.Address, item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn,
