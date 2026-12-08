@@ -1,0 +1,93 @@
+name: Bug report
+description: A tool returns a wrong result, an error you didn't expect, or the server doesn't start.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste your DanskAdresseAPI key.** Remove it from any config or log below.
+        Please check the [troubleshooting section](https://github.com/denis-kovalyov/DanskAdresseMcp/blob/main/docs/setup-guide.md#troubleshooting) first.
+        Security problems: report them privately instead (see SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Server version
+      description: The version in your `dnx DanskAdresseMcp@<version>` command, or the commit if you run from source.
+      placeholder: 0.1.0-beta
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - NuGet package with dnx
+        - From source (built executable)
+        - From source (dotnet run)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: MCP client
+      options:
+        - Claude Desktop
+        - Claude Code
+        - VS Code
+        - Visual Studio
+        - MCP Inspector
+        - Other (say which below)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows x64
+        - Windows Arm64
+        - macOS (Apple silicon)
+        - Linux x64
+        - Linux Arm64
+        - Linux musl (e.g. Alpine)
+    validations:
+      required: true
+
+  - type: textarea
+    id: call
+    attributes:
+      label: Tool call
+      description: The tool and the arguments it was called with (the MCP Inspector or the client's log shows them).
+      placeholder: |
+        GetDistanceByAddresses
+        fromAddress: Rådhuspladsen 1, København
+        toAddress: Rådhuspladsen 2, Aarhus
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the exact error text the tool returned.
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Server log (stderr)
+      description: Optional. Claude Desktop shows it under Settings → Developer. Remove your API key if it appears.
+      render: text
+
+  - type: checkboxes
+    id: no-key
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed my API key from everything above.
+          required: true

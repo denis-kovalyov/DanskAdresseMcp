@@ -1,0 +1,24 @@
+name: Feature request
+description: Something you'd like the server to do that the current tools don't cover.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: Describe the task from the assistant's point of view, e.g. "find the nearest school to an address".
+    validations:
+      required: true
+
+  - type: textarea
+    id: gap
+    attributes:
+      label: Why don't the current tools cover it?
+    validations:
+      required: true
+
+  - type: textarea
+    id: data
+    attributes:
+      label: Data source
+      description: Optional. Which API or open data set could provide this, if you know one.
