@@ -30,6 +30,13 @@ public class GeoTests
     public void IsInDenmark_uses_the_bounding_box(double lat, double lon, bool expected) =>
         Assert.Equal(expected, Geo.IsInDenmark(lat, lon));
 
+    [Fact]
+    public void The_range_shown_to_the_model_lies_inside_the_bounding_box()
+    {
+        Assert.True(Geo.IsInDenmark(Geo.DisplayMinLatitude, Geo.DisplayMinLongitude));
+        Assert.True(Geo.IsInDenmark(Geo.DisplayMaxLatitude, Geo.DisplayMaxLongitude));
+    }
+
     [Theory]
     [InlineData(double.NaN, 10)]
     [InlineData(56, double.NaN)]

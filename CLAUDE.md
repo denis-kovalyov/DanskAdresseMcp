@@ -25,7 +25,8 @@ Tools/        MCP tools: validate input, word errors for the model, shape output
 Addresses/    domain logic (lookup, resolve, reverse, distance) returning Result<T>; knows nothing about MCP
 Dawa/         DawaClient (the ONLY class that does HTTP to DAWA) + typed DTOs for DAWA JSON
 Common/       Result<T>/Error, Geo (haversine, Denmark bounding box)
-Options.cs    settings via the Options pattern
+Options.cs    the settings classes (Options pattern)
+ServiceCollectionExtensions.cs  AddDanskAdresseMcp: options, the DAWA HttpClient with resilience, services
 Program.cs    host, logging, DI, MCP registration
 ```
 

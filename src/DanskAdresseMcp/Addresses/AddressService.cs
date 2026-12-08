@@ -26,7 +26,7 @@ public sealed class AddressService(DawaClient dawa)
 
         // Skip unreadable records and those without a usable coordinate: one bad record should not hide the good matches.
         var addresses = found.Value
-            .Select(Checked)
+            .Select(CheckedFromAutocomplete)
             .Where(address => address.IsOk)
             .Select(address => address.Value!)
             .ToList();
@@ -68,7 +68,8 @@ public sealed class AddressService(DawaClient dawa)
 
         if (!Geo.IsInDenmark(lat, lon))
         {
-            var message = $"{point} is outside Denmark (latitude about 54.5 to 57.8, longitude about 8 to 15.2).";
+            var message = point + Invariant(
+                $" is outside Denmark (latitude about {Geo.DisplayMinLatitude} to {Geo.DisplayMaxLatitude}, longitude about {Geo.DisplayMinLongitude} to {Geo.DisplayMaxLongitude}).");
             if (Geo.IsInDenmark(lon, lat))
                 message += Invariant($" Latitude and longitude look swapped: did you mean ({lon}, {lat})? Latitude comes first.");
             return Result<Address>.Fail(ErrorKind.InvalidInput, message);
@@ -103,7 +104,7 @@ public sealed class AddressService(DawaClient dawa)
         if (found.Value.Count == 0)
             return Result<Address>.Fail(ErrorKind.NotFound, $"No Danish address matches '{input}'.");
 
-        return Checked(found.Value[0]);
+        return CheckedFromAutocomplete(found.Value[0]);
     }
 
     public async Task<Result<Distance>> GetDistanceAsync(string from, string to, CancellationToken ct)
@@ -112,6 +113,8 @@ public sealed class AddressService(DawaClient dawa)
             return Result<Distance>.Fail(ErrorKind.InvalidInput, "The first address is empty.");
         if (string.IsNullOrWhiteSpace(to))
             return Result<Distance>.Fail(ErrorKind.InvalidInput, "The second address is empty.");
+        from = from.Trim();
+        to = to.Trim();
 
         var resolveFrom = ResolveAsync(from, ct);
         var resolveTo = ResolveAsync(to, ct);
@@ -120,11 +123,11 @@ public sealed class AddressService(DawaClient dawa)
         var a = resolveFrom.Result;
         if (!a.IsOk)
             return Result<Distance>.Fail(new Error(a.Error.Kind,
-                $"Could not resolve the first address '{from.Trim()}': {a.Error.Message}", from.Trim()));
+                $"Could not resolve the first address '{from}': {a.Error.Message}", from));
         var b = resolveTo.Result;
         if (!b.IsOk)
             return Result<Distance>.Fail(new Error(b.Error.Kind,
-                $"Could not resolve the second address '{to.Trim()}': {b.Error.Message}", to.Trim()));
+                $"Could not resolve the second address '{to}': {b.Error.Message}", to));
 
         var meters = Geo.Haversine(a.Value.Latitude, a.Value.Longitude, b.Value.Latitude, b.Value.Longitude);
         return Result<Distance>.Ok(new Distance(a.Value, b.Value,
@@ -138,15 +141,12 @@ public sealed class AddressService(DawaClient dawa)
         new(a.Id, AddressKind.AccessAddress, a.Adressebetegnelse, a.Postnummer?.Nr, a.Postnummer?.Navn, a.Kommune?.Kode,
             a.Kommune?.Navn, a.Adgangspunkt.Latitude, a.Adgangspunkt.Longitude);
 
-    private static Address FromAutocomplete(DawaAutocompleteItem item) =>
-        new(item.Adresse.Id, AddressKind.Address, item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn, item.Adresse.Kommunekode,
-            MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN);
-
-    /// <summary>An autocomplete record the API sent but we could not read is unusable, like one without a coordinate.</summary>
-    private static Result<Address> Checked(DawaAutocompleteItem? item) =>
+    /// <summary>A record the API sent but we could not read (null) is unusable, like one without a coordinate.</summary>
+    private static Result<Address> CheckedFromAutocomplete(DawaAutocompleteItem? item) =>
         item is null
             ? Result<Address>.Fail(ErrorKind.UnusableRecord, "DanskAdresseAPI sent an address record that could not be read.")
-            : Checked(FromAutocomplete(item));
+            : Checked(new Address(item.Adresse.Id, AddressKind.Address, item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn,
+                item.Adresse.Kommunekode, MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN));
 
     /// <summary>Rejects records whose coordinate would give wrong distances or a wrong place.</summary>
     private static Result<Address> Checked(Address a) =>

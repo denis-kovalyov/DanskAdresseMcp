@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using DanskAdresseMcp.Addresses;
 using DanskAdresseMcp.Dawa;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -10,9 +11,19 @@ public static class ServiceCollectionExtensions
 {
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(5);
 
-    /// <summary>Registers the DanskAdresseAPI client and the address service. Needs <see cref="OptionsRegistration.AddServerOptions"/>.</summary>
-    public static IServiceCollection AddDanskAdresse(this IServiceCollection services)
+    /// <summary>Registers the settings, the DanskAdresseAPI client and the address service.</summary>
+    public static IServiceCollection AddDanskAdresseMcp(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<DanskAdresseApiOptions>()
+            .Bind(configuration.GetSection(DanskAdresseApiOptions.Section));
+
+        services.AddOptions<ServerOptions>()
+            .Bind(configuration.GetSection(ServerOptions.Section))
+            .Validate(
+                o => o.ToolTimeoutSeconds is >= ServerOptions.MinToolTimeoutSeconds and <= ServerOptions.MaxToolTimeoutSeconds,
+                $"DanskAdresseMcp__ToolTimeoutSeconds must be between {ServerOptions.MinToolTimeoutSeconds} and {ServerOptions.MaxToolTimeoutSeconds}.")
+            .ValidateOnStart();
+
         services.AddHttpClient<DawaClient>((sp, client) =>
             {
                 client.BaseAddress = DawaClient.BaseAddress;

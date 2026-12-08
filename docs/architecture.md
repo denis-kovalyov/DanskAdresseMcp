@@ -24,7 +24,8 @@ src/DanskAdresseMcp/
   Addresses/    domain logic (search, lookup, reverse geocoding, distance) returning Result<T>
   Dawa/         DawaClient (the only class that does HTTP) and typed DTOs for DAWA JSON
   Common/       Result<T>/Error, Geo (haversine, Denmark bounding box), JSON output options
-  Options.cs    settings via the Options pattern
+  Options.cs    the two settings classes
+  ServiceCollectionExtensions.cs   AddDanskAdresseMcp: binds and validates the settings, registers the client and service
   Program.cs    host, logging, dependency injection, MCP registration
 ```
 
@@ -70,7 +71,7 @@ thrown.
 
 ## Configuration
 
-`Options.cs` binds two sections; environment variables use `__` for `:`.
+`AddDanskAdresseMcp` binds two sections; environment variables use `__` for `:`.
 
 | Setting | Section | Notes |
 |---|---|---|

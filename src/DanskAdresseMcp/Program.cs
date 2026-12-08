@@ -11,9 +11,7 @@ var builder = Host.CreateApplicationBuilder(args);
 // Configure all logs to go to stderr (stdout is used for the MCP protocol messages).
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 
-builder.Services
-    .AddServerOptions(builder.Configuration)
-    .AddDanskAdresse();
+builder.Services.AddDanskAdresseMcp(builder.Configuration);
 
 builder.Services
     .AddMcpServer(o => o.ServerInfo = new() { Name = "DanskAdresseMcp", Version = ServerVersion() })
