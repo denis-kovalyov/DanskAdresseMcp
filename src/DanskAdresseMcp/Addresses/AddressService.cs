@@ -68,7 +68,8 @@ public sealed class AddressService(DawaClient dawa)
 
         if (!Geo.IsInDenmark(lat, lon))
         {
-            var message = $"{point} is outside Denmark (latitude about 54.5 to 57.8, longitude about 8 to 15.2).";
+            var message = point + Invariant(
+                $" is outside Denmark (latitude about {Geo.DisplayMinLatitude} to {Geo.DisplayMaxLatitude}, longitude about {Geo.DisplayMinLongitude} to {Geo.DisplayMaxLongitude}).");
             if (Geo.IsInDenmark(lon, lat))
                 message += Invariant($" Latitude and longitude look swapped: did you mean ({lon}, {lat})? Latitude comes first.");
             return Result<Address>.Fail(ErrorKind.InvalidInput, message);

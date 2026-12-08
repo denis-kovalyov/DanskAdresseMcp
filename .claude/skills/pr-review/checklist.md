@@ -43,6 +43,7 @@ earlier review. When a review finds a new kind of problem, add one line here.
 ## Model-facing surface
 
 - `[Description]` texts say what the tool returns, its limits and when to use it; they match the behaviour.
+- Numbers in `[Description]` texts are covered by a test against the constants.
 - Changing or removing a tool, parameter, output field or environment variable is breaking: CHANGELOG
   **Breaking** entry with what clients must change.
 - Optional extras (e.g. an image) default to off when they cost the model many tokens.

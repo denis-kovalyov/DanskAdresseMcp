@@ -202,7 +202,7 @@ public class AddressServiceTests
 
     [Theory]
     [InlineData(12.5683, 55.6761, "look swapped: did you mean (55.6761, 12.5683)?")]
-    [InlineData(59.3293, 18.0686, "(59.3293, 18.0686) is outside Denmark")]
+    [InlineData(59.3293, 18.0686, "(59.3293, 18.0686) is outside Denmark (latitude about 54.5 to 57.8, longitude about 8 to 15.2).")]
     [InlineData(double.NaN, 12.5683, "(NaN, 12.5683) is not a valid coordinate")]
     [InlineData(91, 12.5683, "is not a valid coordinate")]
     public async Task Reverse_rejects_coordinates_outside_Denmark_without_a_request(double lat, double lon, string message)

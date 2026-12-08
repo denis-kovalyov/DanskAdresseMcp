@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DanskAdresseMcp.Addresses;
+using DanskAdresseMcp.Common;
 using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Protocol;
@@ -50,6 +52,27 @@ public class AddressToolsTests
             .SelectMany(t => Regex.Matches(t.Method.GetCustomAttribute<DescriptionAttribute>()!.Description, @"\b(?:Search|Get|Find)[A-Z]\w+"))
             .Select(m => m.Value);
         Assert.All(mentioned, name => Assert.Contains(name, names));
+    }
+
+    [Fact]
+    public void Numbers_in_descriptions_match_the_constants()
+    {
+        // Attribute texts can't be built from double constants, so this keeps them in step.
+        static string Describe(string method, string? parameter = null)
+        {
+            var m = typeof(AddressTools).GetMethod(method)!;
+            ICustomAttributeProvider target = parameter is null ? m : m.GetParameters().Single(p => p.Name == parameter);
+            return target.GetCustomAttributes(typeof(DescriptionAttribute), false).Cast<DescriptionAttribute>().Single().Description;
+        }
+        static string Invariant(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
+
+        Assert.Contains(Invariant($"({AddressTools.MinSearchResults}-{AddressTools.MaxSearchResults})"),
+            Describe(nameof(AddressTools.SearchAddresses), "maxResults"));
+        var reverse = Describe(nameof(AddressTools.FindAddressByCoordinates));
+        Assert.Contains(Invariant($"within {AddressService.MaxReverseDistanceMeters / 1000} km"), reverse);
+        Assert.Contains(Invariant(
+            $"latitude about {Geo.DisplayMinLatitude}-{Geo.DisplayMaxLatitude}, longitude about {Geo.DisplayMinLongitude}-{Geo.DisplayMaxLongitude}"),
+            reverse);
     }
 
     [Theory]
