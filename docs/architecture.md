@@ -48,7 +48,8 @@ Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
 4. `AddressService.GetDistanceAsync` resolves both inputs in parallel: a UUID goes to `GetByIdAsync` (address, then
    access address on 404), free text to autocomplete with one result.
 5. `DawaClient` sends the GETs through the `HttpClient` with the standard resilience handler (retries, circuit
-   breaker, per-attempt and total timeouts). Any failure becomes an `Error`, never an exception.
+   breaker, per-attempt and total timeouts; retries wait at most 5 s, and a longer `Retry-After` is not retried, see
+   ADR 0006). Any failure becomes an `Error`, never an exception.
 6. Each DAWA record is mapped to `Address` and its coordinate is checked to be inside Denmark.
 7. The service computes the haversine distance and returns `Result<Distance>`.
 8. `RunAsync` serializes the value with `Json.Options` (camelCase, æ/ø/å unescaped), or returns
