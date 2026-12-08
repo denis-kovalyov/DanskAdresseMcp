@@ -132,14 +132,14 @@ public sealed class AddressService(DawaClient dawa)
     }
 
     private static Address FromAddress(DawaAddress a) =>
-        FromAccessAddress(a.Adgangsadresse) with { Id = a.Id, Kind = "address", Text = a.Adressebetegnelse };
+        FromAccessAddress(a.Adgangsadresse) with { Id = a.Id, Kind = AddressKind.Address, Text = a.Adressebetegnelse };
 
     private static Address FromAccessAddress(DawaAccessAddress a) =>
-        new(a.Id, "accessAddress", a.Adressebetegnelse, a.Postnummer?.Nr, a.Postnummer?.Navn, a.Kommune?.Kode,
+        new(a.Id, AddressKind.AccessAddress, a.Adressebetegnelse, a.Postnummer?.Nr, a.Postnummer?.Navn, a.Kommune?.Kode,
             a.Kommune?.Navn, a.Adgangspunkt.Latitude, a.Adgangspunkt.Longitude);
 
     private static Address FromAutocomplete(DawaAutocompleteItem item) =>
-        new(item.Adresse.Id, "address", item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn, item.Adresse.Kommunekode,
+        new(item.Adresse.Id, AddressKind.Address, item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn, item.Adresse.Kommunekode,
             MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN);
 
     /// <summary>An autocomplete record the API sent but we could not read is unusable, like one without a coordinate.</summary>

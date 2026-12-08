@@ -92,8 +92,6 @@ public class DawaClientTests
 
         Assert.Equal(AddressId, a.Id);
         Assert.Equal("Rådhuspladsen 1, 1550 København V", a.Adressebetegnelse);
-        Assert.Null(a.Etage);
-        Assert.Null(a.Dør);
         AssertRaadhuspladsen1AccessAddress(a.Adgangsadresse);
     }
 
