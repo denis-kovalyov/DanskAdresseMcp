@@ -12,7 +12,7 @@ env:
   HUSKY: 0
 
 jobs:
-  pack-and-publish:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,9 +35,25 @@ jobs:
       - name: Test
         run: dotnet test DanskAdresseMcp.slnx --configuration Release
 
-      # One package per runtime identifier plus a pointer package, all in artifacts/.
-      - name: Pack
-        run: dotnet pack src/DanskAdresseMcp --configuration Release --output artifacts
+  # Packs and smoke-tests; publish pushes exactly these packages.
+  package:
+    needs: check
+    uses: ./.github/workflows/package.yml
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: artifacts
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
 
       # Runtime packages first, the pointer package last: a failed runtime push must never leave a published pointer
       # package that points to a missing runtime package. --skip-duplicate makes a re-run after a partial failure safe.
@@ -45,9 +61,8 @@ jobs:
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: |
-          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
           for package in artifacts/*.nupkg; do
-            [ "$package" = "artifacts/DanskAdresseMcp.$v.nupkg" ] && continue
+            [ "$package" = "artifacts/DanskAdresseMcp.$VERSION.nupkg" ] && continue
             dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
 
@@ -55,5 +70,4 @@ jobs:
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: |
-          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
-          dotnet nuget push "artifacts/DanskAdresseMcp.$v.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "artifacts/DanskAdresseMcp.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

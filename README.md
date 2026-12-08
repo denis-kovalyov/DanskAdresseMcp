@@ -79,7 +79,8 @@ lists the rules and conventions for contributors and AI assistants.
 3. Commit, then tag and push the tag. The tag must be `v` followed by the csproj `<Version>`, e.g. `v0.1.0-beta`
    (`git tag v0.1.0-beta && git push origin v0.1.0-beta`); the release workflow stops if they differ.
    Tag a commit on `main`: the release workflow stops for a tag that isn't on `main`.
-4. The release workflow packs the server (one package per platform plus a pointer package) and pushes it to NuGet.org.
+4. The release workflow tests, packs the server (one package per platform plus a pointer package) and smoke-tests the
+   packages with the same workflow as CI, then pushes exactly the packages that passed the smoke test to NuGet.org.
    It needs the repository secret `NUGET_API_KEY`. It pushes the platform packages first and the pointer package last,
    so a failed push never publishes a pointer to a missing package; re-running the workflow skips what is already
    published.
