@@ -30,8 +30,7 @@ public class CompositionTests
 
         var services = new ServiceCollection()
             .AddLogging()
-            .AddServerOptions(configuration)
-            .AddDanskAdresse();
+            .AddDanskAdresseMcp(configuration);
         services.AddHttpClient<DawaClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
 
         return (services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }), handler);

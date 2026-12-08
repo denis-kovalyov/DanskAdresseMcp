@@ -1,6 +1,3 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace DanskAdresseMcp;
 
 /// <summary>DanskAdresseAPI settings. Environment variable: DkOpenData__DanskAdresseApi__ApiKey.</summary>
@@ -35,22 +32,4 @@ public sealed class ServerOptions
     public int ToolTimeoutSeconds { get; set; } = 50;
 
     public TimeSpan ToolTimeout => TimeSpan.FromSeconds(ToolTimeoutSeconds);
-}
-
-public static class OptionsRegistration
-{
-    public static IServiceCollection AddServerOptions(this IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddOptions<DanskAdresseApiOptions>()
-            .Bind(configuration.GetSection(DanskAdresseApiOptions.Section));
-
-        services.AddOptions<ServerOptions>()
-            .Bind(configuration.GetSection(ServerOptions.Section))
-            .Validate(
-                o => o.ToolTimeoutSeconds is >= ServerOptions.MinToolTimeoutSeconds and <= ServerOptions.MaxToolTimeoutSeconds,
-                $"DanskAdresseMcp__ToolTimeoutSeconds must be between {ServerOptions.MinToolTimeoutSeconds} and {ServerOptions.MaxToolTimeoutSeconds}.")
-            .ValidateOnStart();
-
-        return services;
-    }
 }
