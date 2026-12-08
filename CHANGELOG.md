@@ -9,7 +9,7 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ## [Unreleased]
 
-## [0.1.0-beta] - unreleased
+## [0.1.0-beta] - 2026-12-08
 
 First public version.
 
