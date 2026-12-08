@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup and troubleshooting
+    url: https://github.com/denis-kovalyov/DanskAdresseMcp/blob/main/docs/setup-guide.md#troubleshooting
+    about: API key, client configuration and the most common errors.
+  - name: Report a security vulnerability
+    url: https://github.com/denis-kovalyov/DanskAdresseMcp/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
