@@ -19,6 +19,10 @@ First public version.
   DanskAdresseAPI (DAWA-compatible).
 - Configuration through `DkOpenData__DanskAdresseApi__ApiKey` (required) and `DanskAdresseMcp__ToolTimeoutSeconds`.
 - NuGet package that runs with `dnx`, and MCP Registry metadata in `.mcp/server.json`.
+- A tool error that says when DanskAdresseAPI's rate limit or the API key's quota is reached (HTTP 429), instead of
+  a generic error or a timeout.
+- Setup guide: run from source with the built executable instead of `dotnet run`, and the optional `LocalMcp`
+  build configuration.
 
 [Unreleased]: https://github.com/denis-kovalyov/DanskAdresseMcp/compare/v0.1.0-beta...HEAD
 [0.1.0-beta]: https://github.com/denis-kovalyov/DanskAdresseMcp/releases/tag/v0.1.0-beta

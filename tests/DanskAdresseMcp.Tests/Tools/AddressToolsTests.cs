@@ -179,14 +179,18 @@ public class AddressToolsTests
         Assert.Empty(handler.Requests);
     }
 
-    [Fact]
-    public async Task GetDistanceByAddresses_suggests_SearchAddresses_when_free_text_is_not_found()
+    [Theory]
+    [InlineData("[]", "No Danish address matches 'Nowhere 1'")]
+    [InlineData("[null]", "sent an address record that could not be read")]
+    [InlineData("""[{"tekst": "Nowhere 1", "adresse": {"id": "x", "x": 0, "y": 0}}]""", "has an unusable coordinate")]
+    public async Task GetDistanceByAddresses_suggests_SearchAddresses_when_free_text_has_no_usable_match(string autocomplete, string reason)
     {
-        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, "[]"));
+        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, autocomplete));
 
         var message = Error(await tools.GetDistanceByAddresses("Nowhere 1", "Nowhere 2", Ct));
 
-        Assert.Contains("No Danish address matches 'Nowhere 1'", message);
+        Assert.StartsWith("Could not resolve the first address 'Nowhere 1'", message);
+        Assert.Contains(reason, message);
         Assert.EndsWith("Try SearchAddresses and pass the id instead.", message);
     }
 

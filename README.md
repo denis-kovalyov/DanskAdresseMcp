@@ -78,8 +78,14 @@ lists the rules and conventions for contributors and AI assistants.
    date, and list any breaking changes first.
 3. Commit, then tag and push the tag. The tag must be `v` followed by the csproj `<Version>`, e.g. `v0.1.0-beta`
    (`git tag v0.1.0-beta && git push origin v0.1.0-beta`); the release workflow stops if they differ.
-4. The release workflow packs the server (one package per platform plus a pointer package) and pushes it to NuGet.org.
-   It needs the repository secret `NUGET_API_KEY`.
+   Tag a commit on `main`: the release workflow stops for a tag that isn't on `main`.
+4. The release workflow tests, packs the server (one package per platform plus a pointer package) and smoke-tests the
+   packages with the same workflow as CI. It then pushes the packages from that same run to NuGet.org, the run in which
+   the linux-x64, osx-arm64 and win-x64 packages passed the smoke test; the other platform packages are packed but not
+   started in CI.
+   It needs the repository secret `NUGET_API_KEY`. It pushes the platform packages first and the pointer package last,
+   so a failed push never publishes a pointer to a missing package; re-running the workflow skips what is already
+   published.
 5. To list the server in the [MCP Registry](https://registry.modelcontextprotocol.io), publish `.mcp/server.json` with
    `mcp-publisher`; the `mcp-name` comment at the top of this README proves the package belongs to the server.
 

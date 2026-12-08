@@ -18,6 +18,15 @@ public class ResultAndJsonTests
     }
 
     [Fact]
+    public void A_default_result_is_not_a_success()
+    {
+        var result = default(Result<int>);
+
+        Assert.False(result.IsOk);
+        Assert.NotNull(result.Error);
+    }
+
+    [Fact]
     public void Json_options_use_camelCase_and_keep_danish_letters_readable()
     {
         var json = JsonSerializer.Serialize(new { CityName = "Ærøskøbing, Åbenrå" }, Json.Options);

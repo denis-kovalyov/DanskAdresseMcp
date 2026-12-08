@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Xml.Linq;
 using DanskAdresseMcp.Addresses;
+using DanskAdresseMcp.Common;
 using DanskAdresseMcp.Dawa;
 using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Configuration;
@@ -15,12 +18,15 @@ public class CompositionTests
 {
     private const string AddressId = "70865c44-d570-44e7-a6f5-6f7c90add725";
 
-    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(params (string Key, string Value)[] settings)
+    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(params (string Key, string Value)[] settings) =>
+        Build(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")), settings);
+
+    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(
+        FakeHttpHandler handler, params (string Key, string Value)[] settings)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
             .Build();
-        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"));
 
         var services = new ServiceCollection()
             .AddLogging()
@@ -61,6 +67,68 @@ public class CompositionTests
         Assert.Null(Assert.Single(handler.Requests).Headers.Authorization);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_429_with_a_long_Retry_After_is_not_retried(bool asDate)
+    {
+        var handler = new FakeHttpHandler((_, _) => Task.FromResult(TooManyRequests(asDate
+            ? new RetryConditionHeaderValue(DateTimeOffset.UtcNow.AddHours(1))
+            : new RetryConditionHeaderValue(TimeSpan.FromSeconds(3600)))));
+        var (services, _) = Build(handler);
+        using var _ = services;
+        var stopwatch = Stopwatch.StartNew();
+
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
+        Assert.Contains("(429): its rate limit or the API key's quota is reached", result.Error.Message);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_503_with_a_long_Retry_After_is_not_retried()
+    {
+        var handler = new FakeHttpHandler((_, _) => Task.FromResult(
+            WithRetryAfter(HttpStatusCode.ServiceUnavailable, new RetryConditionHeaderValue(TimeSpan.FromSeconds(120)))));
+        var (services, _) = Build(handler);
+        using var _ = services;
+        var stopwatch = Stopwatch.StartNew();
+
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        Assert.Contains("returned an error (503", result.Error!.Message);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_429_with_a_short_Retry_After_is_retried()
+    {
+        var answers = new Queue<HttpResponseMessage>([
+            TooManyRequests(new RetryConditionHeaderValue(TimeSpan.FromSeconds(1))),
+            FakeHttpHandler.Response(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"))]);
+        var handler = new FakeHttpHandler((_, _) => Task.FromResult(answers.Dequeue()));
+        var (services, _) = Build(handler);
+        using var _ = services;
+
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsOk, result.Error?.Message);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    private static HttpResponseMessage TooManyRequests(RetryConditionHeaderValue retryAfter) =>
+        WithRetryAfter(HttpStatusCode.TooManyRequests, retryAfter);
+
+    private static HttpResponseMessage WithRetryAfter(HttpStatusCode status, RetryConditionHeaderValue retryAfter)
+    {
+        var response = FakeHttpHandler.Response(status, "");
+        response.Headers.RetryAfter = retryAfter;
+        return response;
+    }
+
     [Fact]
     public void Options_bind_from_configuration()
     {
@@ -83,13 +151,14 @@ public class CompositionTests
     [Theory]
     [InlineData("0")]
     [InlineData("601")]
-    public void An_invalid_ToolTimeoutSeconds_fails_validation(string seconds)
+    public async Task An_invalid_ToolTimeoutSeconds_fails_validation(string seconds)
     {
         var (services, _) = Build(("DanskAdresseMcp:ToolTimeoutSeconds", seconds));
-        using var _ = services;
+        await using var _ = services;
 
-        // The host runs IStartupValidator at startup; it only checks options registered with ValidateOnStart.
-        var ex = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IStartupValidator>().Validate());
+        // The host runs the startup validator when it starts; it only checks options registered with ValidateOnStart.
+        var ex = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
         Assert.Contains("DanskAdresseMcp__ToolTimeoutSeconds must be between 1 and 600", ex.Message);
     }
 

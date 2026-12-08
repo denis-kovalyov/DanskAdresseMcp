@@ -13,7 +13,7 @@ public class AddressServiceTests
     private const string AccessAddressUrl = "/dawa/adgangsadresser/" + AccessAddressId;
 
     // Københavns Rådhus as in the fixtures.
-    private static readonly Address Raadhus = new(AddressId, "address", "Rådhuspladsen 1, 1550 København V",
+    private static readonly Address Raadhus = new(AddressId, AddressKind.Address, "Rådhuspladsen 1, 1550 København V",
         "1550", "København V", "0101", "København", 55.6756275, 12.56957768);
 
     private static readonly (string, HttpStatusCode, string) AddressFound = (AddressUrl, HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"));
@@ -33,7 +33,7 @@ public class AddressServiceTests
         var result = await service.SearchAsync("  Rådhuspladsen 1 ", 5, Ct);
 
         Assert.Equal(5, result.Value!.Count);
-        Assert.Equal(new Address("22409c67-8b88-4c44-b4fb-4406762703b1", "address", "Rådhuspladsen 1, 1., 1550 København V",
+        Assert.Equal(new Address("22409c67-8b88-4c44-b4fb-4406762703b1", AddressKind.Address, "Rådhuspladsen 1, 1., 1550 København V",
             "1550", "København V", "0101", null, 55.6756275, 12.56957768), result.Value[0]);
         Assert.EndsWith("autocomplete?q=R%C3%A5dhuspladsen%201&per_side=5", Assert.Single(handler.Requests).RequestUri!.AbsoluteUri);
     }
@@ -65,8 +65,9 @@ public class AddressServiceTests
 
         var result = await service.SearchAsync("Nullø", 5, Ct);
 
-        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
-        Assert.Contains("returned only address records without usable coordinates", result.Error.Message);
+        Assert.Equal(ErrorKind.UnusableRecord, result.Error!.Kind);
+        Assert.Equal("DanskAdresseAPI returned only address records it couldn't use (unreadable, or without a usable coordinate).",
+            result.Error.Message);
     }
 
     [Theory]
@@ -109,7 +110,7 @@ public class AddressServiceTests
 
         var result = await service.ResolveAsync("Nullø 1", Ct);
 
-        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
+        Assert.Equal(ErrorKind.UnusableRecord, result.Error!.Kind);
     }
 
     [Fact]
@@ -132,7 +133,7 @@ public class AddressServiceTests
 
         var result = await service.GetByIdAsync(AccessAddressId, Ct);
 
-        Assert.Equal(Raadhus with { Id = AccessAddressId, Kind = "accessAddress" }, result.Value);
+        Assert.Equal(Raadhus with { Id = AccessAddressId, Kind = AddressKind.AccessAddress }, result.Value);
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -182,7 +183,7 @@ public class AddressServiceTests
 
         var result = await service.ReverseAsync(55.6761, 12.5683, Ct);
 
-        Assert.Equal(Raadhus with { Id = AccessAddressId, Kind = "accessAddress" }, result.Value);
+        Assert.Equal(Raadhus with { Id = AccessAddressId, Kind = AddressKind.AccessAddress }, result.Value);
         Assert.EndsWith("reverse?x=12.5683&y=55.6761", Assert.Single(handler.Requests).RequestUri!.AbsoluteUri);
     }
 
@@ -227,7 +228,7 @@ public class AddressServiceTests
 
         var d = result.Value!;
         Assert.Equal(Raadhus, d.From);
-        Assert.Equal(new Address("1148a560-21dc-41ed-87d1-94d1b766f48d", "address", "Rådhuspladsen 2, 2., 8000 Aarhus C",
+        Assert.Equal(new Address("1148a560-21dc-41ed-87d1-94d1b766f48d", AddressKind.Address, "Rådhuspladsen 2, 2., 8000 Aarhus C",
             "8000", "Aarhus C", "0751", null, 56.15263055, 10.20320628), d.To);
         // 156 705.46 m by a separate Python haversine on the fixture coordinates.
         Assert.Equal(156_705.5, d.Meters);

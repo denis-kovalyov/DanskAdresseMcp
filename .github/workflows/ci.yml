@@ -56,3 +56,8 @@ jobs:
         with:
           name: test-results
           path: TestResults/*.trx
+
+  # Packs every runtime and smoke-tests the packages.
+  package:
+    needs: build-and-test
+    uses: ./.github/workflows/package.yml

@@ -1,0 +1,123 @@
+name: Package
+
+# Packs every runtime and smoke-tests the packages. Called by CI and by the release, which publishes exactly the
+# packages this workflow tested.
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: The csproj version of the packages
+        value: ${{ jobs.pack.outputs.version }}
+
+permissions:
+  contents: read
+
+# A called workflow doesn't get the caller's env. Restore would otherwise install the Husky.Net Git hooks.
+env:
+  HUSKY: 0
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Pack
+        run: dotnet pack src/DanskAdresseMcp --configuration Release --output artifacts
+
+      - name: Check one package per runtime plus the pointer package
+        id: check
+        run: |
+          v=$(dotnet msbuild src/DanskAdresseMcp -getProperty:Version)
+          rids=$(dotnet msbuild src/DanskAdresseMcp -getProperty:RuntimeIdentifiers)
+          expected=$( { echo "DanskAdresseMcp.$v.nupkg"; for rid in ${rids//;/ }; do echo "DanskAdresseMcp.$rid.$v.nupkg"; done; } | sort)
+          actual=$(cd artifacts && ls *.nupkg | sort)
+          [ "$expected" = "$actual" ] || { echo "::error::Expected packages:"$'\n'"$expected"$'\n'"but dotnet pack made:"$'\n'"$actual"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  # Runs each packaged server where no .NET is set up: it is self-contained and must start on its own.
+  smoke-test:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: windows-latest
+            rid: win-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+      VERSION: ${{ needs.pack.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: artifacts
+
+      # Python only unpacks the package (a zip) and reads JSON, the same on all three runners.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Extract the runtime package
+        run: |
+          python -m zipfile -e "artifacts/DanskAdresseMcp.$RID.$VERSION.nupkg" package
+          # The tool settings in the package name the executable.
+          entry=$(sed -n 's/.*EntryPoint="\([^"]*\)".*/\1/p' "package/tools/any/$RID/DotnetToolSettings.xml")
+          exe="package/tools/any/$RID/$entry"
+          [ -n "$entry" ] && [ -f "$exe" ] || { echo "::error::No executable named in package/tools/any/$RID/DotnetToolSettings.xml"; exit 1; }
+          chmod +x "$exe" # zip extraction drops the executable bit
+          echo "EXE=$exe" >> "$GITHUB_ENV"
+
+      # macOS kills an arm64 executable without a valid signature on start.
+      - name: Verify the code signature
+        if: runner.os == 'macOS'
+        run: codesign --verify --verbose "$EXE"
+
+      - name: Start the server and send initialize
+        run: |
+          request='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          : > stdout.txt
+          # Keep stdin open until the first line of output (at most 30 s): the server stops reading when stdin closes,
+          # and drops a response it hasn't written yet.
+          {
+            printf '%s\n' "$request"
+            for _ in $(seq 300); do
+              [ "$(wc -l < stdout.txt)" -ge 1 ] && break
+              sleep 0.1
+            done
+          } | "$EXE" > stdout.txt 2> stderr.txt || { echo "::error::The server exited with code $?"; cat stderr.txt; exit 1; }
+          python - "$VERSION" stdout.txt <<'PY' || { cat stderr.txt; exit 1; }
+          import json, sys
+          version, path = sys.argv[1:]
+          with open(path, encoding="utf-8") as f:
+              line = f.readline()
+          print("First line of stdout:", line.strip())
+          try:
+              response = json.loads(line)
+              info = response["result"]["serverInfo"]
+          except (ValueError, KeyError, TypeError) as e:
+              sys.exit(f"::error::The first line of stdout is not an initialize response ({e!r})")
+          if response.get("id") != 1 or info.get("name") != "DanskAdresseMcp" or info.get("version") != version:
+              sys.exit(f"::error::Expected id 1, DanskAdresseMcp {version}; got id {response.get('id')}, {info}")
+          PY

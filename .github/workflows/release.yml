@@ -12,10 +12,16 @@ env:
   HUSKY: 0
 
 jobs:
-  pack-and-publish:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the next step can tell whether the tag is on main
+
+      - name: Check the tag is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::Tag ${GITHUB_REF_NAME} is not on main"; exit 1; }
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -29,9 +35,39 @@ jobs:
       - name: Test
         run: dotnet test DanskAdresseMcp.slnx --configuration Release
 
-      # One package per runtime identifier plus a pointer package, all in artifacts/.
-      - name: Pack
-        run: dotnet pack src/DanskAdresseMcp --configuration Release --output artifacts
+  # Packs and smoke-tests; publish pushes exactly these packages.
+  package:
+    needs: check
+    uses: ./.github/workflows/package.yml
 
-      - name: Push to NuGet.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: artifacts
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      # Runtime packages first, the pointer package last: a failed runtime push must never leave a published pointer
+      # package that points to a missing runtime package. --skip-duplicate makes a re-run after a partial failure safe.
+      - name: Push the runtime packages to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          for package in artifacts/*.nupkg; do
+            [ "$package" = "artifacts/DanskAdresseMcp.$VERSION.nupkg" ] && continue
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
+
+      - name: Push the pointer package to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "artifacts/DanskAdresseMcp.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

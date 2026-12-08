@@ -35,9 +35,7 @@ internal sealed record DawaAccessPoint(
 internal sealed record DawaAddress(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("adressebetegnelse")] string Adressebetegnelse,
-    [property: JsonPropertyName("adgangsadresse")] DawaAccessAddress Adgangsadresse,
-    [property: JsonPropertyName("etage")] string? Etage = null,
-    [property: JsonPropertyName("dør")] string? Dør = null);
+    [property: JsonPropertyName("adgangsadresse")] DawaAccessAddress Adgangsadresse);
 
 /// <summary>One suggestion from <c>adresser/autocomplete</c>.</summary>
 internal sealed record DawaAutocompleteItem(
