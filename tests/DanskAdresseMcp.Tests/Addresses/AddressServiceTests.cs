@@ -66,7 +66,8 @@ public class AddressServiceTests
         var result = await service.SearchAsync("Nullø", 5, Ct);
 
         Assert.Equal(ErrorKind.UnusableRecord, result.Error!.Kind);
-        Assert.Contains("returned only address records without usable coordinates", result.Error.Message);
+        Assert.Equal("DanskAdresseAPI returned only address records it couldn't use (unreadable, or without a usable coordinate).",
+            result.Error.Message);
     }
 
     [Theory]

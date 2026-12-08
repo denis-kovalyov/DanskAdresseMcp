@@ -32,7 +32,7 @@ public sealed class AddressService(DawaClient dawa)
             .ToList();
         if (addresses.Count == 0 && found.Value.Count > 0)
             return Result<IReadOnlyList<Address>>.Fail(ErrorKind.UnusableRecord,
-                "DanskAdresseAPI returned only address records without usable coordinates.");
+                "DanskAdresseAPI returned only address records it couldn't use (unreadable, or without a usable coordinate).");
 
         return Result<IReadOnlyList<Address>>.Ok(addresses);
     }
