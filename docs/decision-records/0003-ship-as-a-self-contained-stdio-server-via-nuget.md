@@ -25,3 +25,5 @@ release workflow.
 - The version lives in three places (`<Version>` in the project file, both `version` fields in `server.json`); a test
   checks they match.
 - There is no HTTP transport, so the server cannot be hosted remotely without further work.
+- CI packs every runtime and smoke-tests the linux-x64, osx-arm64 and win-x64 packages (start, MCP `initialize`);
+  releases are made only from tags on `main`.
