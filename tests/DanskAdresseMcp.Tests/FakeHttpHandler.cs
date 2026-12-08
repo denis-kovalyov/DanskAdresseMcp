@@ -17,6 +17,7 @@ internal sealed class FakeHttpHandler(Func<HttpRequestMessage, CancellationToken
     public static FakeHttpHandler Hanging() =>
         new(async (_, ct) =>
         {
+            // slopwatch-ignore: SW004 Simulates a server that never answers; only cancellation ends it. Not a timing delay.
             await Task.Delay(Timeout.Infinite, ct);
             throw new InvalidOperationException("unreachable");
         });

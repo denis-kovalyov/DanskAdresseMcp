@@ -55,8 +55,8 @@ Program.cs    host, logging, DI, MCP registration
 - A change that users notice gets one line under `Unreleased` in CHANGELOG.md. Changing or removing a tool, parameter,
   output field or environment variable is breaking: list it under **Breaking** with what clients must change.
 - Don't add code for features that don't exist yet (no unused helpers, no "for later" abstractions).
-- Never silence Slopwatch to get past it: fix the code, or add a narrowly scoped suppression with a justification in
-  `.slopwatch/config.json`, which is reviewed like code. `.slopwatch/baseline.json` stays empty: never run
+- Never silence Slopwatch to get past it: fix the code, or add a `// slopwatch-ignore: SWnnn <justification>` comment on
+  the line above the finding, which is reviewed like code. `.slopwatch/baseline.json` stays empty: never run
   `--update-baseline`.
 
 ## Tests
