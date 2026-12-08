@@ -1,9 +1,7 @@
-using System.Net;
 using System.Net.Http.Headers;
 using DanskAdresseMcp.Addresses;
 using DanskAdresseMcp.Dawa;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 
 namespace DanskAdresseMcp;
@@ -25,10 +23,10 @@ public static class ServiceCollectionExtensions
             .AddStandardResilienceHandler(options =>
             {
                 options.Retry.MaxDelay = MaxRetryDelay;
-                // Waiting out a long Retry-After (e.g. a used-up quota) would run into the 30 s total timeout and hide
-                // the 429; MaxDelay doesn't cap a Retry-After delay, so such a 429 isn't retried at all.
-                options.Retry.ShouldHandle = args => ValueTask.FromResult(
-                    !IsLongRetryAfter(args.Outcome.Result) && HttpClientResiliencePredicates.IsTransient(args.Outcome));
+                // A response asking to wait longer than MaxRetryDelay (Retry-After on a 429, 503, ...) isn't retried:
+                // MaxDelay doesn't cap a Retry-After delay, and waiting it out would end in the 30 s total timeout.
+                var isTransient = options.Retry.ShouldHandle;
+                options.Retry.ShouldHandle = async args => !IsLongRetryAfter(args.Outcome.Result) && await isTransient(args);
             });
         services.AddTransient<AddressService>();
 
@@ -37,7 +35,7 @@ public static class ServiceCollectionExtensions
 
     private static bool IsLongRetryAfter(HttpResponseMessage? response)
     {
-        if (response?.StatusCode != HttpStatusCode.TooManyRequests || response.Headers.RetryAfter is not { } retryAfter)
+        if (response?.Headers.RetryAfter is not { } retryAfter)
             return false;
         var wait = retryAfter.Delta ?? retryAfter.Date - DateTimeOffset.UtcNow;
         return wait > MaxRetryDelay;

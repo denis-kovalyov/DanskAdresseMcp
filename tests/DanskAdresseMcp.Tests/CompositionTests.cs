@@ -88,6 +88,22 @@ public class CompositionTests
     }
 
     [Fact]
+    public async Task A_503_with_a_long_Retry_After_is_not_retried()
+    {
+        var handler = new FakeHttpHandler((_, _) => Task.FromResult(
+            WithRetryAfter(HttpStatusCode.ServiceUnavailable, new RetryConditionHeaderValue(TimeSpan.FromSeconds(120)))));
+        var (services, _) = Build(handler);
+        using var _ = services;
+        var stopwatch = Stopwatch.StartNew();
+
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        Assert.Contains("returned an error (503", result.Error!.Message);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
     public async Task A_429_with_a_short_Retry_After_is_retried()
     {
         var answers = new Queue<HttpResponseMessage>([
@@ -103,9 +119,12 @@ public class CompositionTests
         Assert.Equal(2, handler.Requests.Count);
     }
 
-    private static HttpResponseMessage TooManyRequests(RetryConditionHeaderValue retryAfter)
+    private static HttpResponseMessage TooManyRequests(RetryConditionHeaderValue retryAfter) =>
+        WithRetryAfter(HttpStatusCode.TooManyRequests, retryAfter);
+
+    private static HttpResponseMessage WithRetryAfter(HttpStatusCode status, RetryConditionHeaderValue retryAfter)
     {
-        var response = FakeHttpHandler.Response(HttpStatusCode.TooManyRequests, "");
+        var response = FakeHttpHandler.Response(status, "");
         response.Headers.RetryAfter = retryAfter;
         return response;
     }
