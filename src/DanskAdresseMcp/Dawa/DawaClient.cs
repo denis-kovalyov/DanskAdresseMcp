@@ -82,15 +82,16 @@ public sealed partial class DawaClient(HttpClient http)
         try
         {
             var value = JsonSerializer.Deserialize<T>(body, JsonOptions);
-            if (value is not null)
-                return Result<T>.Ok(value);
+            return value is not null ? Result<T>.Ok(value) : UnexpectedResponse<T>(body);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
+            return UnexpectedResponse<T>(body);
         }
-
-        return Result<T>.Fail(ErrorKind.Upstream, $"{ApiName} sent an unexpected response: {Snippet(body)}");
     }
+
+    private static Result<T> UnexpectedResponse<T>(string body) =>
+        Result<T>.Fail(ErrorKind.Upstream, $"{ApiName} sent an unexpected response: {Snippet(body)}");
 
     private static Error DescribeFailure(HttpStatusCode status, string body)
     {
