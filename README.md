@@ -1,7 +1,5 @@
 # DanskAdresseMcp
 
-<!-- mcp-name: io.github.denis-kovalyov/DanskAdresseMcp -->
-
 An MCP server that gives AI assistants reliable data about Danish addresses: search, address details, reverse
 geocoding and straight-line distances. It is backed by [DanskAdresseAPI](https://danskadresseapi.dk)
 (DAWA-compatible) and built with .NET 11 and the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk).
@@ -88,8 +86,6 @@ lists the rules and conventions for contributors and AI assistants.
    `PUBLISH_TO_NUGET` is `true`; without it, a tag runs every check but pushes nothing. It pushes the platform packages first and the pointer package last,
    so a failed push never publishes a pointer to a missing package; re-running the workflow skips what is already
    published.
-5. To list the server in the [MCP Registry](https://registry.modelcontextprotocol.io), publish `.mcp/server.json` with
-   `mcp-publisher`; the `mcp-name` comment at the top of this README proves the package belongs to the server.
 
 ## License
 

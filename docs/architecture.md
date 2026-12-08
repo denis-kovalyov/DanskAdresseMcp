@@ -81,7 +81,8 @@ thrown.
 
 The project is packed as a NuGet package of type `McpServer` (`PackAsTool`), self-contained and single-file, with one
 package per runtime identifier plus a pointer package. Clients run it with `dnx DanskAdresseMcp@<version>`, so users need
-the `dnx` launcher from the .NET 10+ SDK but no .NET runtime. `.mcp/server.json` is the MCP Registry entry; a test keeps
+the `dnx` launcher from the .NET 10+ SDK but no .NET runtime. `.mcp/server.json`, packed into the package, describes the server and its
+environment variables for MCP clients (the server is not listed in the MCP Registry); a test keeps
 its versions equal to `<Version>` in the project file.
 
 ## Tests
