@@ -22,7 +22,7 @@ earlier review. When a review finds a new kind of problem, add one line here.
   (`ExecutionRejectedException`: open circuit, rate limiter). An escaping exception is a must-fix.
 - `catch (OperationCanceledException)` distinguishes the caller's token from timeouts.
 - One bad record in a list is skipped, not allowed to fail the whole list; a single requested record that's bad
-  fails with `Upstream`.
+  fails with `UnusableRecord`.
 - Error messages tell the model how to fix the input, and name the parameter. Hints only where they're true
   (e.g. "use SearchAddresses" only for free text).
 

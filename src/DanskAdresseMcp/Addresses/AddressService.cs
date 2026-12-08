@@ -31,7 +31,7 @@ public sealed class AddressService(DawaClient dawa)
             .Select(address => address.Value!)
             .ToList();
         if (addresses.Count == 0 && found.Value.Count > 0)
-            return Result<IReadOnlyList<Address>>.Fail(ErrorKind.Upstream,
+            return Result<IReadOnlyList<Address>>.Fail(ErrorKind.UnusableRecord,
                 "DanskAdresseAPI returned only address records without usable coordinates.");
 
         return Result<IReadOnlyList<Address>>.Ok(addresses);
@@ -145,14 +145,14 @@ public sealed class AddressService(DawaClient dawa)
     /// <summary>An autocomplete record the API sent but we could not read is unusable, like one without a coordinate.</summary>
     private static Result<Address> Checked(DawaAutocompleteItem? item) =>
         item is null
-            ? Result<Address>.Fail(ErrorKind.Upstream, "DanskAdresseAPI sent an address record that could not be read.")
+            ? Result<Address>.Fail(ErrorKind.UnusableRecord, "DanskAdresseAPI sent an address record that could not be read.")
             : Checked(FromAutocomplete(item));
 
     /// <summary>Rejects records whose coordinate would give wrong distances or a wrong place.</summary>
     private static Result<Address> Checked(Address a) =>
         Geo.IsValidCoordinate(a.Latitude, a.Longitude) && Geo.IsInDenmark(a.Latitude, a.Longitude)
             ? Result<Address>.Ok(a)
-            : Result<Address>.Fail(ErrorKind.Upstream, Invariant(
+            : Result<Address>.Fail(ErrorKind.UnusableRecord, Invariant(
                 $"The address record {a.Id} ('{a.Text}') has an unusable coordinate ({a.Latitude}, {a.Longitude})."));
 
     private static string Invariant(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);

@@ -65,7 +65,7 @@ public class AddressServiceTests
 
         var result = await service.SearchAsync("Nullø", 5, Ct);
 
-        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
+        Assert.Equal(ErrorKind.UnusableRecord, result.Error!.Kind);
         Assert.Contains("returned only address records without usable coordinates", result.Error.Message);
     }
 
@@ -109,7 +109,7 @@ public class AddressServiceTests
 
         var result = await service.ResolveAsync("Nullø 1", Ct);
 
-        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
+        Assert.Equal(ErrorKind.UnusableRecord, result.Error!.Kind);
     }
 
     [Fact]

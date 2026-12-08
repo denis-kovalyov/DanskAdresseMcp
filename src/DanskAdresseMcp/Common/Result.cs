@@ -2,7 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace DanskAdresseMcp.Common;
 
-public enum ErrorKind { InvalidInput, NotFound, Upstream, Timeout }
+/// <summary>UnusableRecord: the API answered, but with a record we can't use (unreadable, or no usable coordinate).</summary>
+public enum ErrorKind { InvalidInput, NotFound, Upstream, UnusableRecord, Timeout }
 
 /// <summary>What went wrong, worded so that the caller can fix it. Input: which of several inputs failed, if known.</summary>
 public sealed record Error(ErrorKind Kind, string Message, string? Input = null);
