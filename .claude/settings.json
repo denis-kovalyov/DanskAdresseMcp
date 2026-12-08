@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "dotnet slopwatch analyze -d \"$CLAUDE_PROJECT_DIR\" --hook", "timeout": 60 }
+        ]
+      }
+    ]
+  }
+}

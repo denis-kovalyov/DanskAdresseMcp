@@ -17,6 +17,8 @@ for the reasons behind the rules below.
 - Try the tools: `npx @modelcontextprotocol/inspector dotnet run --project src/DanskAdresseMcp`
 - Format: `dotnet format`. The Husky.Net pre-commit hook (`.husky/task-runner.json`) runs gitleaks and
   `dotnet format --verify-no-changes` on staged files. Never bypass it with `--no-verify`; fix the cause instead.
+- Check for shortcuts: `dotnet slopwatch analyze -d . --fail-on warning` (Slopwatch; CI and a Claude Code hook in
+  `.claude/settings.json` run it).
 
 ## Architecture
 
@@ -53,6 +55,10 @@ Program.cs    host, logging, DI, MCP registration
 - A change that users notice gets one line under `Unreleased` in CHANGELOG.md. Changing or removing a tool, parameter,
   output field or environment variable is breaking: list it under **Breaking** with what clients must change.
 - Don't add code for features that don't exist yet (no unused helpers, no "for later" abstractions).
+- Never silence Slopwatch to get past it: fix the code, or add a `// slopwatch-ignore: SWnnn <justification>` comment on
+  the line above the finding, which is reviewed like code. That comment isn't in Slopwatch's documentation (found in
+  the tool, tested with 0.5.0); the repository currently has no suppressions. `.slopwatch/baseline.json` stays empty: never run
+  `--update-baseline`.
 
 ## Tests
 

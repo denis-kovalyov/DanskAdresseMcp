@@ -56,6 +56,8 @@ Needs the .NET 11 SDK and [gitleaks](https://github.com/gitleaks/gitleaks) (`win
 The first restore or build installs Git hooks with [Husky.Net](https://alirezanet.github.io/Husky.Net/). Before each
 commit they scan the staged changes for secrets (gitleaks) and check the formatting of staged `.cs` files
 (`dotnet format --verify-no-changes`); fix formatting with `dotnet format`. CI runs the same checks.
+CI also runs [Slopwatch](https://github.com/Aaronontheweb/dotnet-slopwatch), which flags shortcuts such as skipped
+tests or empty catch blocks.
 
 ```sh
 dotnet build

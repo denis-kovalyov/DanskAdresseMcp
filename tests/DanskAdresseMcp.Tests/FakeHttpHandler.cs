@@ -17,8 +17,9 @@ internal sealed class FakeHttpHandler(Func<HttpRequestMessage, CancellationToken
     public static FakeHttpHandler Hanging() =>
         new(async (_, ct) =>
         {
-            await Task.Delay(Timeout.Infinite, ct);
-            throw new InvalidOperationException("unreachable");
+            var never = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = ct.Register(() => never.TrySetCanceled(ct));
+            return await never.Task;
         });
 
     public static FakeHttpHandler Unreachable() =>

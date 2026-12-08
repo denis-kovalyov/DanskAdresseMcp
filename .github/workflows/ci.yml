@@ -50,6 +50,11 @@ jobs:
       - name: Test
         run: dotnet test DanskAdresseMcp.slnx --configuration Release --no-build --report-xunit-trx --results-directory TestResults
 
+      - name: Slopwatch
+        run: |
+          dotnet tool restore
+          dotnet slopwatch analyze -d . --fail-on warning --exclude "**/bin/**,**/obj/**,**/TestResults/**"
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

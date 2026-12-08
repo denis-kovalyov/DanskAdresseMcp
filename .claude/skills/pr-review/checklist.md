@@ -74,5 +74,9 @@ earlier review. When a review finds a new kind of problem, add one line here.
 ## Simplicity
 
 - No code for features that don't exist yet; no interfaces or abstractions with a single implementation "for tests".
+- New or changed Slopwatch suppressions need a convincing justification; prefer fixing the code. They are
+  `// slopwatch-ignore: SWnnn <justification>` comments on the line above the finding, not file-wide config entries.
+- `.slopwatch/baseline.json` stays empty. Never run `--update-baseline` to get past a finding: fix the code, or add a
+  narrow suppression with a justification.
 - Comments explain *why* in one or two lines; no review history in comments.
 - New dependency or design choice → ADR. User-visible change → one line under `Unreleased` in CHANGELOG.md.

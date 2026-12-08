@@ -14,6 +14,7 @@ The format is Michael Nygard's [lightweight ADR](https://cognitect.com/blog/2011
 | [0007](0007-straight-line-distances.md) | Straight-line distances | Accepted |
 | [0008](0008-tests-use-recorded-responses-not-real-apis.md) | Tests use recorded responses, not real APIs | Accepted |
 | [0009](0009-pre-commit-checks-with-husky-net.md) | Pre-commit checks with Husky.Net | Accepted |
+| [0010](0010-detect-ai-coding-shortcuts-with-slopwatch.md) | Detect AI coding shortcuts with Slopwatch | Accepted |
 
 ## Adding a record
 
