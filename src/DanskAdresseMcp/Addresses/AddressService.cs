@@ -26,7 +26,7 @@ public sealed class AddressService(DawaClient dawa)
 
         // Skip unreadable records and those without a usable coordinate: one bad record should not hide the good matches.
         var addresses = found.Value
-            .Select(Checked)
+            .Select(FromAutocomplete)
             .Where(address => address.IsOk)
             .Select(address => address.Value!)
             .ToList();
@@ -104,7 +104,7 @@ public sealed class AddressService(DawaClient dawa)
         if (found.Value.Count == 0)
             return Result<Address>.Fail(ErrorKind.NotFound, $"No Danish address matches '{input}'.");
 
-        return Checked(found.Value[0]);
+        return FromAutocomplete(found.Value[0]);
     }
 
     public async Task<Result<Distance>> GetDistanceAsync(string from, string to, CancellationToken ct)
@@ -141,15 +141,12 @@ public sealed class AddressService(DawaClient dawa)
         new(a.Id, AddressKind.AccessAddress, a.Adressebetegnelse, a.Postnummer?.Nr, a.Postnummer?.Navn, a.Kommune?.Kode,
             a.Kommune?.Navn, a.Adgangspunkt.Latitude, a.Adgangspunkt.Longitude);
 
-    private static Address FromAutocomplete(DawaAutocompleteItem item) =>
-        new(item.Adresse.Id, AddressKind.Address, item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn, item.Adresse.Kommunekode,
-            MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN);
-
-    /// <summary>An autocomplete record the API sent but we could not read is unusable, like one without a coordinate.</summary>
-    private static Result<Address> Checked(DawaAutocompleteItem? item) =>
+    /// <summary>A record the API sent but we could not read (null) is unusable, like one without a coordinate.</summary>
+    private static Result<Address> FromAutocomplete(DawaAutocompleteItem? item) =>
         item is null
             ? Result<Address>.Fail(ErrorKind.UnusableRecord, "DanskAdresseAPI sent an address record that could not be read.")
-            : Checked(FromAutocomplete(item));
+            : Checked(new Address(item.Adresse.Id, AddressKind.Address, item.Tekst, item.Adresse.Postnr, item.Adresse.Postnrnavn,
+                item.Adresse.Kommunekode, MunicipalityName: null, item.Adresse.Latitude ?? double.NaN, item.Adresse.Longitude ?? double.NaN));
 
     /// <summary>Rejects records whose coordinate would give wrong distances or a wrong place.</summary>
     private static Result<Address> Checked(Address a) =>
