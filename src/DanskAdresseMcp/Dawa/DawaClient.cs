@@ -104,6 +104,9 @@ public sealed partial class DawaClient(HttpClient http)
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new Error(ErrorKind.Upstream,
                 $"{ApiName} rejected the request ({what}): the API key is missing or invalid. " +
                 "Set DkOpenData__DanskAdresseApi__ApiKey to a key from https://danskadresseapi.dk/dashboard/noegler."),
+            HttpStatusCode.TooManyRequests => new Error(ErrorKind.Upstream,
+                $"{ApiName} refused the request ({what}): its rate limit or the API key's quota is reached. " +
+                "Try again later, or check the DanskAdresseAPI plan at https://danskadresseapi.dk/dashboard."),
             _ => new Error(ErrorKind.Upstream, $"{ApiName} returned an error ({what})."),
         };
     }

@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Xml.Linq;
 using DanskAdresseMcp.Addresses;
+using DanskAdresseMcp.Common;
 using DanskAdresseMcp.Dawa;
 using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Configuration;
@@ -15,12 +18,15 @@ public class CompositionTests
 {
     private const string AddressId = "70865c44-d570-44e7-a6f5-6f7c90add725";
 
-    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(params (string Key, string Value)[] settings)
+    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(params (string Key, string Value)[] settings) =>
+        Build(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")), settings);
+
+    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(
+        FakeHttpHandler handler, params (string Key, string Value)[] settings)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
             .Build();
-        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"));
 
         var services = new ServiceCollection()
             .AddLogging()
@@ -59,6 +65,28 @@ public class CompositionTests
         await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
 
         Assert.Null(Assert.Single(handler.Requests).Headers.Authorization);
+    }
+
+    [Fact]
+    public async Task A_429_with_a_long_Retry_After_gives_the_rate_limit_message_before_the_total_timeout()
+    {
+        var handler = new FakeHttpHandler((_, _) =>
+        {
+            var response = FakeHttpHandler.Response(HttpStatusCode.TooManyRequests, "");
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(3600));
+            return Task.FromResult(response);
+        });
+        var (services, _) = Build(handler);
+        using var _ = services;
+        var stopwatch = Stopwatch.StartNew();
+
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        // The standard handler retries 3 times; capped at 5 s each, that stays well under its 30 s total timeout.
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(25));
+        Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
+        Assert.Contains("(429): its rate limit or the API key's quota is reached", result.Error.Message);
+        Assert.Equal(4, handler.Requests.Count);
     }
 
     [Fact]
