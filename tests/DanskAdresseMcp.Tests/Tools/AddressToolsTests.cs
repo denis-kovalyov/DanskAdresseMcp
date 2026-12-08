@@ -10,15 +10,12 @@ using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using static DanskAdresseMcp.Tests.Fixture;
 
 namespace DanskAdresseMcp.Tests.Tools;
 
 public class AddressToolsTests
 {
-    private const string AddressId = "70865c44-d570-44e7-a6f5-6f7c90add725";
-
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
     private static AddressTools Create(FakeHttpHandler handler, int toolTimeoutSeconds = 50) =>
         new(new AddressService(handler.CreateDawaClient()),
             Options.Create(new ServerOptions { ToolTimeoutSeconds = toolTimeoutSeconds }));
@@ -83,7 +80,7 @@ public class AddressToolsTests
     [InlineData(int.MaxValue, 20)]
     public async Task SearchAddresses_clamps_maxResults(int maxResults, int sent)
     {
-        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json"));
+        var handler = FakeHttpHandler.Always(HttpStatusCode.OK, Read(AutocompleteKoebenhavnJson));
 
         await Create(handler).SearchAddresses("Rådhuspladsen 1", maxResults, Ct);
 
@@ -93,7 +90,7 @@ public class AddressToolsTests
     [Fact]
     public async Task SearchAddresses_returns_our_output_model()
     {
-        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json")));
+        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(AutocompleteKoebenhavnJson)));
 
         var json = Ok(await tools.SearchAddresses("Rådhuspladsen 1", ct: Ct));
 
@@ -121,7 +118,7 @@ public class AddressToolsTests
     [Fact]
     public async Task SearchAddresses_reports_an_upstream_error()
     {
-        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.Unauthorized, Fixture.Read("dawa-error-missing-key.json")));
+        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.Unauthorized, Read(MissingKeyJson)));
 
         Assert.Contains("DkOpenData__DanskAdresseApi__ApiKey", Error(await tools.SearchAddresses("Rådhuspladsen 1", ct: Ct)));
     }
@@ -129,7 +126,7 @@ public class AddressToolsTests
     [Fact]
     public async Task GetAddress_returns_the_address_with_municipality_name()
     {
-        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")));
+        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(AddressJson)));
 
         var json = Ok(await tools.GetAddress(AddressId, Ct));
 
@@ -147,7 +144,7 @@ public class AddressToolsTests
     [InlineData("11111111-2222-3333-4444-555555555555", HttpStatusCode.NotFound)]
     public async Task GetAddress_points_to_SearchAddresses_for_a_bad_or_unknown_id(string id, HttpStatusCode status)
     {
-        var tools = Create(FakeHttpHandler.Always(status, Fixture.Read("dawa-error-404-unknown-id.json")));
+        var tools = Create(FakeHttpHandler.Always(status, Read(NotFoundJson)));
 
         Assert.EndsWith("Use SearchAddresses to find one.", Error(await tools.GetAddress(id, Ct)));
     }
@@ -155,11 +152,11 @@ public class AddressToolsTests
     [Fact]
     public async Task FindAddressByCoordinates_returns_the_access_address()
     {
-        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-reverse-raadhuspladsen.json")));
+        var tools = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(ReverseJson)));
 
         var json = Ok(await tools.FindAddressByCoordinates(55.6761, 12.5683, Ct));
 
-        Assert.Equal("0a3f507a-ec01-32b8-e044-0003ba298018", json.GetProperty("id").GetString());
+        Assert.Equal(AccessAddressId, json.GetProperty("id").GetString());
         Assert.Equal("accessAddress", json.GetProperty("kind").GetString());
     }
 
@@ -178,8 +175,8 @@ public class AddressToolsTests
     public async Task GetDistanceByAddresses_returns_the_distance()
     {
         var tools = Create(FakeHttpHandler.Routes(
-            ("/dawa/adresser/" + AddressId, HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")),
-            ("/dawa/adresser/autocomplete", HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-2-aarhus.json"))));
+            ("/dawa/adresser/" + AddressId, HttpStatusCode.OK, Read(AddressJson)),
+            ("/dawa/adresser/autocomplete", HttpStatusCode.OK, Read(AutocompleteAarhusJson))));
 
         var json = Ok(await tools.GetDistanceByAddresses(AddressId, "Rådhuspladsen 2, 8000 Aarhus", Ct));
 
@@ -223,8 +220,8 @@ public class AddressToolsTests
         const string unknownId = "11111111-2222-3333-4444-555555555555";
         // The unknown id is not found as an address or as an access address; the other address resolves normally.
         var tools = Create(FakeHttpHandler.Routes(
-            (unknownId, HttpStatusCode.NotFound, Fixture.Read("dawa-error-404-unknown-id.json")),
-            ("/dawa/adresser/" + AddressId, HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"))));
+            (unknownId, HttpStatusCode.NotFound, Read(NotFoundJson)),
+            ("/dawa/adresser/" + AddressId, HttpStatusCode.OK, Read(AddressJson))));
 
         var message = Error(await tools.GetDistanceByAddresses(unknownId, AddressId, Ct));
 

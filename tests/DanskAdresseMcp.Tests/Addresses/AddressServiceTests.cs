@@ -2,25 +2,18 @@ using System.Net;
 using System.Text.Json.Nodes;
 using DanskAdresseMcp.Addresses;
 using DanskAdresseMcp.Common;
+using static DanskAdresseMcp.Tests.Fixture;
 
 namespace DanskAdresseMcp.Tests.Addresses;
 
 public class AddressServiceTests
 {
-    private const string AddressId = "70865c44-d570-44e7-a6f5-6f7c90add725";
-    private const string AccessAddressId = "0a3f507a-ec01-32b8-e044-0003ba298018";
     private const string AddressUrl = "/dawa/adresser/" + AddressId;
     private const string AccessAddressUrl = "/dawa/adgangsadresser/" + AccessAddressId;
 
-    // Københavns Rådhus as in the fixtures.
-    private static readonly Address Raadhus = new(AddressId, AddressKind.Address, "Rådhuspladsen 1, 1550 København V",
-        "1550", "København V", "0101", "København", 55.6756275, 12.56957768);
-
-    private static readonly (string, HttpStatusCode, string) AddressFound = (AddressUrl, HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"));
-    private static readonly (string, HttpStatusCode, string) AddressMissing = (AddressUrl, HttpStatusCode.NotFound, Fixture.Read("dawa-error-404-unknown-id.json"));
-    private static readonly (string, HttpStatusCode, string) AccessAddressFound = (AccessAddressUrl, HttpStatusCode.OK, Fixture.Read("dawa-access-address-by-id.json"));
-
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly (string, HttpStatusCode, string) AddressFound = (AddressUrl, HttpStatusCode.OK, Read(AddressJson));
+    private static readonly (string, HttpStatusCode, string) AddressMissing = (AddressUrl, HttpStatusCode.NotFound, Read(NotFoundJson));
+    private static readonly (string, HttpStatusCode, string) AccessAddressFound = (AccessAddressUrl, HttpStatusCode.OK, Read(AccessAddressJson));
 
     private static (AddressService Service, FakeHttpHandler Handler) Create(FakeHttpHandler handler) =>
         (new AddressService(handler.CreateDawaClient()), handler);
@@ -28,7 +21,7 @@ public class AddressServiceTests
     [Fact]
     public async Task Search_maps_autocomplete_results()
     {
-        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json")));
+        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(AutocompleteKoebenhavnJson)));
 
         var result = await service.SearchAsync("  Rådhuspladsen 1 ", 5, Ct);
 
@@ -75,7 +68,7 @@ public class AddressServiceTests
     [InlineData("")]
     public async Task Search_skips_records_without_a_usable_coordinate(string coordinates)
     {
-        var good = JsonNode.Parse(Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json"))!.AsArray()[0]!.ToJsonString();
+        var good = JsonNode.Parse(Read(AutocompleteKoebenhavnJson))!.AsArray()[0]!.ToJsonString();
         var json = $$$"""
         [{"tekst": "Nullø 1", "adresse": {"id": "x", "postnr": null, "postnrnavn": null,
           "kommunekode": null, "adgangsadresseid": null{{{coordinates}}}}}, {{{good}}}]
@@ -93,7 +86,7 @@ public class AddressServiceTests
     [InlineData(TextCoordinate)]
     public async Task Search_skips_records_that_cannot_be_read(string bad)
     {
-        var good = JsonNode.Parse(Fixture.Read("dawa-autocomplete-raadhuspladsen-1-koebenhavn.json"))!.AsArray()[0]!.ToJsonString();
+        var good = JsonNode.Parse(Read(AutocompleteKoebenhavnJson))!.AsArray()[0]!.ToJsonString();
         var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, $"[{bad}, {good}]"));
 
         var result = await service.SearchAsync("Rådhuspladsen 1", 5, Ct);
@@ -128,7 +121,7 @@ public class AddressServiceTests
     public async Task GetById_falls_back_to_the_access_address()
     {
         var (service, handler) = Create(FakeHttpHandler.Routes(
-            ("/dawa/adresser/" + AccessAddressId, HttpStatusCode.NotFound, Fixture.Read("dawa-error-404-unknown-id.json")),
+            ("/dawa/adresser/" + AccessAddressId, HttpStatusCode.NotFound, Read(NotFoundJson)),
             AccessAddressFound));
 
         var result = await service.GetByIdAsync(AccessAddressId, Ct);
@@ -156,7 +149,7 @@ public class AddressServiceTests
     public async Task GetById_reports_an_unknown_id_as_not_found()
     {
         const string unknownId = "11111111-2222-3333-4444-555555555555";
-        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.NotFound, Fixture.Read("dawa-error-404-unknown-id.json")));
+        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.NotFound, Read(NotFoundJson)));
 
         var result = await service.GetByIdAsync(unknownId, Ct);
 
@@ -179,7 +172,7 @@ public class AddressServiceTests
     [Fact]
     public async Task Reverse_returns_the_nearest_access_address_within_3_km()
     {
-        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-reverse-raadhuspladsen.json")));
+        var (service, handler) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(ReverseJson)));
 
         var result = await service.ReverseAsync(55.6761, 12.5683, Ct);
 
@@ -190,7 +183,7 @@ public class AddressServiceTests
     [Fact]
     public async Task Reverse_rejects_an_address_more_than_3_km_away()
     {
-        var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-reverse-raadhuspladsen.json")));
+        var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(ReverseJson)));
 
         // 8.27 km from the fixture's access point (separate Python haversine).
         var result = await service.ReverseAsync(55.75, 12.57, Ct);
@@ -222,7 +215,7 @@ public class AddressServiceTests
     {
         var (service, handler) = Create(FakeHttpHandler.Routes(
             AddressFound,
-            ("/dawa/adresser/autocomplete", HttpStatusCode.OK, Fixture.Read("dawa-autocomplete-raadhuspladsen-2-aarhus.json"))));
+            ("/dawa/adresser/autocomplete", HttpStatusCode.OK, Read(AutocompleteAarhusJson))));
 
         var result = await service.GetDistanceAsync(AddressId, "Rådhuspladsen 2, 8000 Aarhus", Ct);
 

@@ -10,16 +10,15 @@ using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using static DanskAdresseMcp.Tests.Fixture;
 
 namespace DanskAdresseMcp.Tests;
 
 /// <summary>The real registrations, with only the primary HTTP handler replaced.</summary>
 public class CompositionTests
 {
-    private const string AddressId = "70865c44-d570-44e7-a6f5-6f7c90add725";
-
     private static (ServiceProvider Services, FakeHttpHandler Handler) Build(params (string Key, string Value)[] settings) =>
-        Build(FakeHttpHandler.Always(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json")), settings);
+        Build(FakeHttpHandler.Always(HttpStatusCode.OK, Read(AddressJson)), settings);
 
     private static (ServiceProvider Services, FakeHttpHandler Handler) Build(
         FakeHttpHandler handler, params (string Key, string Value)[] settings)
@@ -44,7 +43,7 @@ public class CompositionTests
         var (services, handler) = Build(("DkOpenData:DanskAdresseApi:ApiKey", configured));
         using var _ = services;
 
-        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
 
         Assert.True(result.IsOk, result.Error?.Message);
         var request = Assert.Single(handler.Requests);
@@ -61,7 +60,7 @@ public class CompositionTests
         var (services, handler) = Build(configured is null ? [] : [("DkOpenData:DanskAdresseApi:ApiKey", configured)]);
         using var _ = services;
 
-        await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+        await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
 
         Assert.Null(Assert.Single(handler.Requests).Headers.Authorization);
     }
@@ -78,7 +77,7 @@ public class CompositionTests
         using var _ = services;
         var stopwatch = Stopwatch.StartNew();
 
-        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
 
         Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
@@ -95,7 +94,7 @@ public class CompositionTests
         using var _ = services;
         var stopwatch = Stopwatch.StartNew();
 
-        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
 
         Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         Assert.Contains("returned an error (503", result.Error!.Message);
@@ -107,12 +106,12 @@ public class CompositionTests
     {
         var answers = new Queue<HttpResponseMessage>([
             TooManyRequests(new RetryConditionHeaderValue(TimeSpan.FromSeconds(1))),
-            FakeHttpHandler.Response(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"))]);
+            FakeHttpHandler.Response(HttpStatusCode.OK, Read(AddressJson))]);
         var handler = new FakeHttpHandler((_, _) => Task.FromResult(answers.Dequeue()));
         var (services, _) = Build(handler);
         using var _ = services;
 
-        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
 
         Assert.True(result.IsOk, result.Error?.Message);
         Assert.Equal(2, handler.Requests.Count);
@@ -157,7 +156,7 @@ public class CompositionTests
 
         // The host runs the startup validator when it starts; it only checks options registered with ValidateOnStart.
         var ex = await Assert.ThrowsAsync<OptionsValidationException>(
-            () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+            () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(Ct));
         Assert.Contains("DanskAdresseMcp__ToolTimeoutSeconds must be between 1 and 600", ex.Message);
     }
 
