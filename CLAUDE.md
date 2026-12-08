@@ -56,7 +56,8 @@ Program.cs    host, logging, DI, MCP registration
   output field or environment variable is breaking: list it under **Breaking** with what clients must change.
 - Don't add code for features that don't exist yet (no unused helpers, no "for later" abstractions).
 - Never silence Slopwatch to get past it: fix the code, or add a `// slopwatch-ignore: SWnnn <justification>` comment on
-  the line above the finding, which is reviewed like code. `.slopwatch/baseline.json` stays empty: never run
+  the line above the finding, which is reviewed like code. That comment isn't in Slopwatch's documentation (found in
+  the tool, tested with 0.5.0); the repository currently has no suppressions. `.slopwatch/baseline.json` stays empty: never run
   `--update-baseline`.
 
 ## Tests

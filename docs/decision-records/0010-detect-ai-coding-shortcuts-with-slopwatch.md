@@ -16,7 +16,9 @@ We will use [Slopwatch](https://github.com/Aaronontheweb/dotnet-slopwatch) 0.5.0
 - CI runs it in the `build-and-test` job and fails on warnings.
 - A PostToolUse hook in `.claude/settings.json` runs it after each file edit by Claude Code.
 - A legitimate finding gets a `// slopwatch-ignore: SWnnn <justification>` comment on the line above it, which
-  covers only that line and the next, not the whole file as a `.slopwatch/config.json` entry would. We do not baseline
+  covers only that line and the next, not the whole file as a `.slopwatch/config.json` entry would. The comment isn't
+  in Slopwatch's documentation; it was found in the tool and tested with 0.5.0. The repository currently has no
+  suppressions: the one finding, a `Task.Delay` in the test fake, was replaced by a `TaskCompletionSource`. We do not baseline
   findings. Slopwatch refuses to analyze without a baseline file, so we commit an empty `.slopwatch/baseline.json`.
 
 ## Consequences
