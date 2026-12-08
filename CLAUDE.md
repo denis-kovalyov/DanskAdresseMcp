@@ -17,7 +17,7 @@ for the reasons behind the rules below.
 - Try the tools: `npx @modelcontextprotocol/inspector dotnet run --project src/DanskAdresseMcp`
 - Format: `dotnet format`. The Husky.Net pre-commit hook (`.husky/task-runner.json`) runs gitleaks and
   `dotnet format --verify-no-changes` on staged files. Never bypass it with `--no-verify`; fix the cause instead.
-- Check for shortcuts: `dotnet slopwatch analyze -d .` (Slopwatch; CI and a Claude Code hook in
+- Check for shortcuts: `dotnet slopwatch analyze -d . --fail-on warning` (Slopwatch; CI and a Claude Code hook in
   `.claude/settings.json` run it).
 
 ## Architecture
