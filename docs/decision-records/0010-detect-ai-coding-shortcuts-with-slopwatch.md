@@ -20,7 +20,10 @@ We will use [Slopwatch](https://github.com/Aaronontheweb/dotnet-slopwatch) 0.5.0
 
 ## Consequences
 
-- Shortcuts are reported right after the edit, and cannot be merged without a visible suppression.
+- The hook only checks the files `git status` lists. It misses files in a new, untracked folder, where `git status`
+  shows only the folder, unless the clone sets `git config status.showUntrackedFiles all`. It also misses edits made
+  outside Claude Code's edit tools. CI analyzes the whole repository and is the enforcement: nothing is merged without
+  a visible suppression.
 - There is one more tool to update. It is a 0.x project with a single maintainer, so the version is pinned.
 - False positives have to be suppressed with a reason.
 - `.slopwatch/baseline.json` must stay empty: `--update-baseline` would hide findings without a justification, so
