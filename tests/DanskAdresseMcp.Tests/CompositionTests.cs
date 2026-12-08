@@ -67,26 +67,47 @@ public class CompositionTests
         Assert.Null(Assert.Single(handler.Requests).Headers.Authorization);
     }
 
-    [Fact]
-    public async Task A_429_with_a_long_Retry_After_gives_the_rate_limit_message_before_the_total_timeout()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_429_with_a_long_Retry_After_is_not_retried(bool asDate)
     {
-        var handler = new FakeHttpHandler((_, _) =>
-        {
-            var response = FakeHttpHandler.Response(HttpStatusCode.TooManyRequests, "");
-            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(3600));
-            return Task.FromResult(response);
-        });
+        var handler = new FakeHttpHandler((_, _) => Task.FromResult(TooManyRequests(asDate
+            ? new RetryConditionHeaderValue(DateTimeOffset.UtcNow.AddHours(1))
+            : new RetryConditionHeaderValue(TimeSpan.FromSeconds(3600)))));
         var (services, _) = Build(handler);
         using var _ = services;
         var stopwatch = Stopwatch.StartNew();
 
         var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
 
-        // The standard handler retries 3 times; capped at 5 s each, that stays well under its 30 s total timeout.
-        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(25));
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         Assert.Equal(ErrorKind.Upstream, result.Error!.Kind);
         Assert.Contains("(429): its rate limit or the API key's quota is reached", result.Error.Message);
-        Assert.Equal(4, handler.Requests.Count);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_429_with_a_short_Retry_After_is_retried()
+    {
+        var answers = new Queue<HttpResponseMessage>([
+            TooManyRequests(new RetryConditionHeaderValue(TimeSpan.FromSeconds(1))),
+            FakeHttpHandler.Response(HttpStatusCode.OK, Fixture.Read("dawa-address-by-id.json"))]);
+        var handler = new FakeHttpHandler((_, _) => Task.FromResult(answers.Dequeue()));
+        var (services, _) = Build(handler);
+        using var _ = services;
+
+        var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsOk, result.Error?.Message);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    private static HttpResponseMessage TooManyRequests(RetryConditionHeaderValue retryAfter)
+    {
+        var response = FakeHttpHandler.Response(HttpStatusCode.TooManyRequests, "");
+        response.Headers.RetryAfter = retryAfter;
+        return response;
     }
 
     [Fact]
