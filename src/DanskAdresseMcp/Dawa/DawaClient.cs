@@ -46,7 +46,7 @@ public sealed partial class DawaClient(HttpClient http)
     internal Task<Result<DawaAccessAddress>> ReverseAsync(double lat, double lon, CancellationToken ct) =>
         GetAsync<DawaAccessAddress>(string.Create(CultureInfo.InvariantCulture, $"adgangsadresser/reverse?x={lon}&y={lat}"), ct);
 
-    internal async Task<Result<T>> GetAsync<T>(string relativeUrl, CancellationToken ct)
+    private async Task<Result<T>> GetAsync<T>(string relativeUrl, CancellationToken ct)
     {
         string body;
         HttpStatusCode status;
