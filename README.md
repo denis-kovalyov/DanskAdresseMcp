@@ -84,7 +84,8 @@ lists the rules and conventions for contributors and AI assistants.
    the linux-x64, osx-arm64 and win-x64 packages passed the smoke test; the other platform packages are packed but not
    started in CI.
    It publishes with nuget.org Trusted Publishing (no stored API key): the nuget.org account `denys-kovalov` has a
-   Trusted Publishing policy for this repository and `release.yml`. It pushes the platform packages first and the pointer package last,
+   Trusted Publishing policy for this repository and `release.yml`. Publishing only runs when the repository variable
+   `PUBLISH_TO_NUGET` is `true`; without it, a tag runs every check but pushes nothing. It pushes the platform packages first and the pointer package last,
    so a failed push never publishes a pointer to a missing package; re-running the workflow skips what is already
    published.
 5. To list the server in the [MCP Registry](https://registry.modelcontextprotocol.io), publish `.mcp/server.json` with

@@ -40,8 +40,11 @@ jobs:
     needs: check
     uses: ./.github/workflows/package.yml
 
+  # Publishing is switched off unless the repository variable PUBLISH_TO_NUGET is 'true' (Settings → Secrets and
+  # variables → Actions → Variables). Without it, a tag still checks, packs and smoke-tests, but pushes nothing.
   publish:
     needs: package
+    if: vars.PUBLISH_TO_NUGET == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
