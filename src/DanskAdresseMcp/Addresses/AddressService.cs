@@ -113,6 +113,8 @@ public sealed class AddressService(DawaClient dawa)
             return Result<Distance>.Fail(ErrorKind.InvalidInput, "The first address is empty.");
         if (string.IsNullOrWhiteSpace(to))
             return Result<Distance>.Fail(ErrorKind.InvalidInput, "The second address is empty.");
+        from = from.Trim();
+        to = to.Trim();
 
         var resolveFrom = ResolveAsync(from, ct);
         var resolveTo = ResolveAsync(to, ct);
@@ -121,11 +123,11 @@ public sealed class AddressService(DawaClient dawa)
         var a = resolveFrom.Result;
         if (!a.IsOk)
             return Result<Distance>.Fail(new Error(a.Error.Kind,
-                $"Could not resolve the first address '{from.Trim()}': {a.Error.Message}", from.Trim()));
+                $"Could not resolve the first address '{from}': {a.Error.Message}", from));
         var b = resolveTo.Result;
         if (!b.IsOk)
             return Result<Distance>.Fail(new Error(b.Error.Kind,
-                $"Could not resolve the second address '{to.Trim()}': {b.Error.Message}", to.Trim()));
+                $"Could not resolve the second address '{to}': {b.Error.Message}", to));
 
         var meters = Geo.Haversine(a.Value.Latitude, a.Value.Longitude, b.Value.Latitude, b.Value.Longitude);
         return Result<Distance>.Ok(new Distance(a.Value, b.Value,
