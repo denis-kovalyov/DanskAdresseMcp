@@ -25,6 +25,7 @@ src/DanskAdresseMcp/
   Dawa/         DawaClient (the only class that does HTTP) and typed DTOs for DAWA JSON
   Common/       Result<T>/Error, Geo (haversine, Denmark bounding box), JSON output options
   Options.cs    the two settings classes
+  ApiKeyStartupWarnings.cs         logs once what was wrong with the API key
   ServiceCollectionExtensions.cs   AddDanskAdresseMcp: binds and validates the settings, registers the client and service
   Program.cs    host, logging, dependency injection, MCP registration
 ```
@@ -34,7 +35,7 @@ SDK; nothing below them knows tool names or tool parameter names.
 
 | Layer | Main types | Responsibility |
 |---|---|---|
-| Tools | `AddressTools` | Tool names and `[Description]` prompts, clamping `maxResults`, the per-call deadline, turning `Result<T>` into `CallToolResult`, adding hints such as "use SearchAddresses" |
+| Tools | `AddressTools`, `ArgumentErrors` | Tool names and `[Description]` prompts, clamping `maxResults`, the per-call deadline, turning `Result<T>` into `CallToolResult`, adding hints such as "use SearchAddresses" |
 | Addresses | `AddressService`, `Address`, `Distance` | Input checks (UUID, coordinate range, inside Denmark, swapped lat/lon), id → address with access-address fallback, free text → best match, distance |
 | Dawa | `DawaClient`, `DawaDtos` | Building URLs (invariant culture), HTTP status → `Error`, parsing JSON into typed DTOs, the `[lon, lat]` → latitude/longitude mapping |
 | Common | `Result<T>`, `Error`, `ErrorKind`, `Geo`, `Json` | Shared types with no outside dependencies |
