@@ -75,7 +75,7 @@ thrown.
 
 | Setting | Section | Notes |
 |---|---|---|
-| `DanskAdresseApiOptions.ApiKey` | `DkOpenData:DanskAdresseApi` | Trimmed; a pasted `Bearer ` prefix is removed. Missing key: the server starts, logs a warning, and the API's 401 is explained on each call |
+| `DanskAdresseApiOptions.ApiKey` | `DkOpenData:DanskAdresseApi` | Normalized once at startup: whitespace, line breaks and any `Bearer` prefix are removed; a key with non-ASCII characters is not sent. Each correction logs a warning without the key. Missing or unusable key: the server starts, and the API's 401 is explained on each call |
 | `ServerOptions.ToolTimeoutSeconds` | `DanskAdresseMcp` | 1–600, default 50; validated at startup |
 
 ## Packaging

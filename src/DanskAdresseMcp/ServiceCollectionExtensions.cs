@@ -15,7 +15,9 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDanskAdresseMcp(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<DanskAdresseApiOptions>()
-            .Bind(configuration.GetSection(DanskAdresseApiOptions.Section));
+            .Bind(configuration.GetSection(DanskAdresseApiOptions.Section))
+            .PostConfigure(o => o.NormalizeKey());
+        services.AddHostedService<ApiKeyStartupWarnings>();
 
         services.AddOptions<ServerOptions>()
             .Bind(configuration.GetSection(ServerOptions.Section))

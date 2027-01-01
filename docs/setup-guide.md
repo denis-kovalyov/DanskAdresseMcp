@@ -15,7 +15,7 @@ The server reads its settings from environment variables, which the MCP client s
 
 | Environment variable | Required | Description |
 |---|---|---|
-| `DkOpenData__DanskAdresseApi__ApiKey` | yes | The API key. Leading/trailing spaces and a pasted `Bearer ` prefix are ignored |
+| `DkOpenData__DanskAdresseApi__ApiKey` | yes | The API key. Spaces, line breaks and a pasted `Bearer` prefix are removed, with a warning in the server log. A key with non-ASCII characters is not sent |
 | `DanskAdresseMcp__ToolTimeoutSeconds` | no | Time limit for one tool call, 1–600 seconds (default 50). Keep it below your client's own limit; a value outside the range stops the server at startup |
 
 Without a key the server still starts, logs a warning, and every tool call explains that the key is missing.

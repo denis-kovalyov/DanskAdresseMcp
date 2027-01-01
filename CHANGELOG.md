@@ -13,6 +13,8 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 - A response that names an unknown charset (e.g. `windows-1252`) no longer fails the tool call with a generic error;
   bodies are read as UTF-8.
+- A damaged API key (line breaks, spaces, a repeated `Bearer` prefix, non-ASCII characters) is cleaned up or not sent,
+  with a startup warning for each problem, instead of failing calls with a misleading error.
 
 ## [0.1.0-beta] - 2026-12-08
 

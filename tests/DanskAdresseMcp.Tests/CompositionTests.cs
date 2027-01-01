@@ -9,7 +9,10 @@ using DanskAdresseMcp.Dawa;
 using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using ModelContextProtocol.Protocol;
 using static DanskAdresseMcp.Tests.Fixture;
 
 namespace DanskAdresseMcp.Tests;
@@ -21,26 +24,27 @@ public class CompositionTests
         Build(FakeHttpHandler.Always(HttpStatusCode.OK, Read(AddressJson)), settings);
 
     private static (ServiceProvider Services, FakeHttpHandler Handler) Build(
-        FakeHttpHandler handler, params (string Key, string Value)[] settings)
+        FakeHttpHandler handler, params (string Key, string Value)[] settings) => Build(handler, warnings: [], settings);
+
+    private static (ServiceProvider Services, FakeHttpHandler Handler) Build(
+        FakeHttpHandler handler, List<string> warnings, params (string Key, string Value)[] settings)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
             .Build();
 
         var services = new ServiceCollection()
-            .AddLogging()
+            .AddLogging(logging => logging.AddProvider(new WarningCollector(warnings)))
             .AddDanskAdresseMcp(configuration);
         services.AddHttpClient<DawaClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
 
         return (services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }), handler);
     }
 
-    [Theory]
-    [InlineData("secret-key", "secret-key")]
-    [InlineData("  Bearer secret-key ", "secret-key")]
-    public async Task DawaClient_calls_the_base_url_with_the_bearer_key(string configured, string sent)
+    [Fact]
+    public async Task DawaClient_calls_the_base_url_with_the_bearer_key()
     {
-        var (services, handler) = Build(("DkOpenData:DanskAdresseApi:ApiKey", configured));
+        var (services, handler) = Build(("DkOpenData:DanskAdresseApi:ApiKey", "secret-key"));
         using var _ = services;
 
         var result = await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
@@ -49,20 +53,73 @@ public class CompositionTests
         var request = Assert.Single(handler.Requests);
         Assert.Equal($"https://api.danskadresseapi.dk/dawa/adresser/{AddressId}", request.RequestUri!.AbsoluteUri);
         Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
-        Assert.Equal(sent, request.Headers.Authorization?.Parameter);
+        Assert.Equal("secret-key", request.Headers.Authorization?.Parameter);
     }
 
+    private const string Spaces = "Removed spaces or line breaks";
+    private const string Prefix = "Removed the 'Bearer' prefix";
+    private const string NonAscii = "non-ASCII characters";
+    private const string Missing = "No API key set";
+
     [Theory]
-    [InlineData(null)]
-    [InlineData("   ")]
-    public async Task DawaClient_sends_no_authorization_header_without_a_key(string? configured)
+    [InlineData("secret-key", "secret-key")]
+    [InlineData("Bearerish-secret", "Bearerish-secret")]
+    [InlineData("  secret-key \n", "secret-key", Spaces)]
+    [InlineData("secret\r\nkey", "secretkey", Spaces)]
+    [InlineData("secret key", "secretkey", Spaces)]
+    [InlineData("Bearer secret-key", "secret-key", Prefix)]
+    [InlineData("Bearer\tsecret-key", "secret-key", Prefix)]
+    [InlineData("Bearer Bearer secret-key", "secret-key", Prefix)]
+    [InlineData("bEARER \r\n secret-key", "secret-key", Prefix)]
+    [InlineData("  Bearer secret key ", "secretkey", Spaces, Prefix)]
+    [InlineData(null, null, Missing)]
+    [InlineData("   ", null, Spaces, Missing)]
+    [InlineData("Bearer", null, Prefix, Missing)]
+    [InlineData("secret-\u00e9", null, NonAscii)]
+    [InlineData("secret\u200bkey", null, NonAscii)]
+    [InlineData("\u201csecret-key\u201d", null, NonAscii)]
+    public async Task The_API_key_is_normalized_once_with_a_warning_for_each_correction(
+        string? configured, string? sent, params string[] expected)
     {
-        var (services, handler) = Build(configured is null ? [] : [("DkOpenData:DanskAdresseApi:ApiKey", configured)]);
+        var warnings = new List<string>();
+        // Like the real API, reject a request without a key.
+        var handler = new FakeHttpHandler((request, _) => Task.FromResult(request.Headers.Authorization is null
+            ? FakeHttpHandler.Response(HttpStatusCode.Unauthorized, Read(MissingKeyJson))
+            : FakeHttpHandler.Response(HttpStatusCode.OK, Read(AddressJson))));
+        var (services, _) = Build(handler, warnings,
+            configured is null ? [] : [("DkOpenData:DanskAdresseApi:ApiKey", configured)]);
         using var _ = services;
 
-        await services.GetRequiredService<DawaClient>().GetAddressAsync(AddressId, Ct);
+        foreach (var hosted in services.GetServices<IHostedService>())
+            await hosted.StartAsync(Ct);
+        var startupWarnings = warnings.ToList();
+        var tools = ActivatorUtilities.CreateInstance<AddressTools>(services);
+        var result = await tools.GetAddress(AddressId, Ct);
+        await tools.GetAddress(AddressId, Ct);
 
-        Assert.Null(Assert.Single(handler.Requests).Headers.Authorization);
+        Assert.All(handler.Requests, r => Assert.Equal(sent, r.Headers.Authorization?.Parameter));
+        Assert.Equal(expected.Length, startupWarnings.Count);
+        Assert.All(expected.Zip(startupWarnings), pair => Assert.Contains(pair.First, pair.Second));
+        Assert.All(startupWarnings, w => Assert.Contains("DkOpenData__DanskAdresseApi__ApiKey", w));
+        Assert.All(startupWarnings, w => Assert.DoesNotContain("secret", w));
+        Assert.Equal(sent is null, result.IsError ?? false);
+        if (sent is null)
+            Assert.Contains("DkOpenData__DanskAdresseApi__ApiKey", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
+    private sealed class WarningCollector(List<string> warnings) : ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) warnings.Add(formatter(state, exception));
+        }
+
+        public void Dispose() { }
     }
 
     [Theory]

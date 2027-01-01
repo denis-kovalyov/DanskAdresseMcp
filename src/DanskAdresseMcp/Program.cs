@@ -4,7 +4,6 @@ using DanskAdresseMcp.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -19,11 +18,6 @@ builder.Services
     .WithTools<AddressTools>();
 
 var app = builder.Build();
-
-// Start anyway: the tools then explain the missing key to the model on every call.
-if (app.Services.GetRequiredService<IOptions<DanskAdresseApiOptions>>().Value.Key is null)
-    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DanskAdresseMcp")
-        .LogWarning("No API key set; DanskAdresseAPI will reject requests. Set DkOpenData__DanskAdresseApi__ApiKey.");
 
 await app.RunAsync();
 
