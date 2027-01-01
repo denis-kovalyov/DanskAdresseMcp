@@ -65,9 +65,15 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
         [Description("Second address: id (UUID) or free text")] string toAddress,
         CancellationToken ct = default)
     {
-        // Checked here as well as in the service, so the message can name the parameter.
-        if (string.IsNullOrWhiteSpace(fromAddress)) return Task.FromResult(Failure(EmptyInput(nameof(fromAddress))));
-        if (string.IsNullOrWhiteSpace(toAddress)) return Task.FromResult(Failure(EmptyInput(nameof(toAddress))));
+        // Checked here as well as in the service, so the message can name the parameters.
+        var empty = (string.IsNullOrWhiteSpace(fromAddress), string.IsNullOrWhiteSpace(toAddress)) switch
+        {
+            (true, true) => $"{nameof(fromAddress)} and {nameof(toAddress)} are",
+            (true, false) => $"{nameof(fromAddress)} is",
+            (false, true) => $"{nameof(toAddress)} is",
+            _ => null,
+        };
+        if (empty is not null) return Task.FromResult(Failure(EmptyInput(empty)));
 
         return RunAsync(nameof(GetDistanceByAddresses),
             t => addresses.GetDistanceAsync(fromAddress, toAddress, t),
@@ -113,8 +119,8 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
         return Failure(result.Error.Kind == ErrorKind.Timeout ? result.Error.Message + RetryHint : describe(result.Error));
     }
 
-    private static string EmptyInput(string parameter) =>
-        $"{parameter} is empty. Pass an address id (UUID) or free text such as 'Rådhuspladsen 1, 1550 København V'.";
+    private static string EmptyInput(string parametersAre) =>
+        $"{parametersAre} empty. Pass an address id (UUID) or free text such as 'Rådhuspladsen 1, 1550 København V'.";
 
     private static CallToolResult Failure(string message) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = message }] };

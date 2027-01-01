@@ -16,6 +16,7 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ### Fixed
 
+- `GetDistanceByAddresses` with two empty addresses names both parameters, not only the first.
 - The server no longer reads `appsettings.json` from the folder the client starts it in, so a broken or unrelated file
   there can't stop it. Settings come from environment variables (and command-line arguments).
 - A missing or wrongly typed tool argument gives an error that names it, instead of "An error occurred invoking …".

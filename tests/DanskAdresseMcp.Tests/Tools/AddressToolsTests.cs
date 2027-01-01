@@ -195,6 +195,7 @@ public class AddressToolsTests
     [Theory]
     [InlineData("", "Aarhus", "fromAddress is empty.")]
     [InlineData("Aarhus", " ", "toAddress is empty.")]
+    [InlineData("", " ", "fromAddress and toAddress are empty.")]
     public async Task GetDistanceByAddresses_names_the_empty_parameter(string from, string to, string message)
     {
         var handler = FakeHttpHandler.Unreachable();
