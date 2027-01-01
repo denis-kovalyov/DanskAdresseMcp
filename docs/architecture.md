@@ -75,7 +75,8 @@ or value is answered with JSON-RPC error -32603, and of a duplicated argument th
 
 ## Configuration
 
-`AddDanskAdresseMcp` binds two sections; environment variables use `__` for `:`.
+`AddDanskAdresseMcp` binds two sections; environment variables use `__` for `:`. Configuration comes from environment
+variables and the command line only: `Program.cs` turns the host defaults off, so no `appsettings.json` is read.
 
 | Setting | Section | Notes |
 |---|---|---|

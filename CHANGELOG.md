@@ -16,6 +16,8 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ### Fixed
 
+- The server no longer reads `appsettings.json` from the folder the client starts it in, so a broken or unrelated file
+  there can't stop it. Settings come from environment variables (and command-line arguments).
 - A missing or wrongly typed tool argument gives an error that names it, instead of "An error occurred invoking …".
 - A response that names an unknown charset (e.g. `windows-1252`) no longer fails the tool call with a generic error;
   bodies are read as UTF-8.

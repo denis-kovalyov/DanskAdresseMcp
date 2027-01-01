@@ -258,6 +258,55 @@ public class CompositionTests
         Assert.InRange(server.RootElement.GetProperty("description").GetString()!.Length, 1, 100);
     }
 
+    // Starts the built server: Program.cs decides which configuration sources exist. A client may start it in any folder,
+    // such as a project with its own appsettings.json.
+    [Fact]
+    public async Task A_broken_appsettings_json_in_the_working_folder_is_ignored_and_environment_variables_are_read()
+    {
+        var folder = Directory.CreateTempSubdirectory("DanskAdresseMcp-");
+        await File.WriteAllTextAsync(Path.Combine(folder.FullName, "appsettings.json"), "{ broken", Ct);
+        var start = new ProcessStartInfo(ServerExecutable())
+        {
+            WorkingDirectory = folder.FullName,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        start.Environment["DkOpenData__DanskAdresseApi__ApiKey"] = "Bearer test-key";
+        using var server = Process.Start(start)!;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            var errors = server.StandardError.ReadToEndAsync(limit.Token);
+            await server.StandardInput.WriteLineAsync(
+                """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""");
+            await server.StandardInput.FlushAsync(limit.Token);
+
+            var response = await server.StandardOutput.ReadLineAsync(limit.Token);
+            server.StandardInput.Close();
+            await server.WaitForExitAsync(limit.Token);
+
+            Assert.True(response?.Contains("\"serverInfo\"", StringComparison.Ordinal), await errors);
+            Assert.Contains("Removed the 'Bearer' prefix", await errors);
+        }
+        finally
+        {
+            if (!server.HasExited) server.Kill();
+            await server.WaitForExitAsync(CancellationToken.None);
+            folder.Delete(recursive: true);
+        }
+    }
+
+    // The server's own output folder, for the same configuration and runtime as the tests: only it has the runtime files.
+    private static string ServerExecutable()
+    {
+        var tests = Path.Combine(RepositoryRoot(), "tests", "DanskAdresseMcp.Tests");
+        var output = Path.GetRelativePath(tests, AppContext.BaseDirectory);
+        return Path.Combine(RepositoryRoot(), "src", "DanskAdresseMcp", output,
+            OperatingSystem.IsWindows() ? "DanskAdresseMcp.exe" : "DanskAdresseMcp");
+    }
+
     private static JsonDocument ServerJson() =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "DanskAdresseMcp", ".mcp", "server.json")));
 
