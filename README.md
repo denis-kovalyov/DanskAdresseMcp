@@ -1,5 +1,7 @@
 # DanskAdresseMcp
 
+<!-- mcp-name: io.github.denis-kovalyov/DanskAdresseMcp -->
+
 An MCP server that gives AI assistants reliable data about Danish addresses: search, address details, reverse
 geocoding and straight-line distances. It is backed by [DanskAdresseAPI](https://danskadresseapi.dk)
 (DAWA-compatible) and built with .NET 11 and the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk).

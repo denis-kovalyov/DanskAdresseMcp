@@ -9,6 +9,10 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ## [Unreleased]
 
+### Added
+
+- The `mcp-name:` line in the README, which the MCP Registry needs to verify the NuGet package.
+
 ### Fixed
 
 - A response that names an unknown charset (e.g. `windows-1252`) no longer fails the tool call with a generic error;

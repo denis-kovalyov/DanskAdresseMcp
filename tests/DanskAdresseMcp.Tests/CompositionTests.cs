@@ -232,11 +232,34 @@ public class CompositionTests
     {
         var project = Path.Combine(RepositoryRoot(), "src", "DanskAdresseMcp");
         var version = XDocument.Load(Path.Combine(project, "DanskAdresseMcp.csproj")).Descendants("Version").Single().Value;
-        using var server = JsonDocument.Parse(File.ReadAllText(Path.Combine(project, ".mcp", "server.json")));
+        using var server = ServerJson();
 
         Assert.Equal(version, server.RootElement.GetProperty("version").GetString());
         Assert.Equal(version, Assert.Single(server.RootElement.GetProperty("packages").EnumerateArray()).GetProperty("version").GetString());
     }
+
+    // The MCP Registry proves that the NuGet package is ours by this line in the packed README.
+    [Fact]
+    public void Readme_names_the_server_as_server_json_does()
+    {
+        using var server = ServerJson();
+
+        var readme = File.ReadAllText(Path.Combine(RepositoryRoot(), "README.md"));
+
+        var name = server.RootElement.GetProperty("name").GetString();
+        Assert.Contains($"<!-- mcp-name: {name} -->", readme);
+    }
+
+    [Fact]
+    public void The_server_json_description_fits_the_registry_limit()
+    {
+        using var server = ServerJson();
+
+        Assert.InRange(server.RootElement.GetProperty("description").GetString()!.Length, 1, 100);
+    }
+
+    private static JsonDocument ServerJson() =>
+        JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "DanskAdresseMcp", ".mcp", "server.json")));
 
     private static string RepositoryRoot()
     {
