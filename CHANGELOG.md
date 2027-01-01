@@ -9,6 +9,11 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ## [Unreleased]
 
+### Fixed
+
+- A response that names an unknown charset (e.g. `windows-1252`) no longer fails the tool call with a generic error;
+  bodies are read as UTF-8.
+
 ## [0.1.0-beta] - 2026-12-08
 
 First public version.

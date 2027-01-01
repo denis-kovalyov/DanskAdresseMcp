@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DanskAdresseMcp.Common;
@@ -54,7 +55,8 @@ public sealed partial class DawaClient(HttpClient http)
         {
             using var response = await http.GetAsync(relativeUrl, ct);
             status = response.StatusCode;
-            body = await response.Content.ReadAsStringAsync(ct);
+            // Not ReadAsStringAsync: it throws on a charset .NET doesn't know, and JSON is UTF-8 anyway.
+            body = Encoding.UTF8.GetString(await response.Content.ReadAsByteArrayAsync(ct)).TrimStart('\uFEFF');
         }
         catch (HttpRequestException ex)
         {
