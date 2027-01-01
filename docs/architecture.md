@@ -43,7 +43,8 @@ SDK; nothing below them knows tool names or tool parameter names.
 
 Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
 
-1. The MCP SDK deserializes the call and invokes `AddressTools.GetDistanceByAddresses`.
+1. The MCP SDK deserializes the call and invokes `AddressTools.GetDistanceByAddresses`. If an argument is missing or has
+   the wrong type, a call-tool filter (`ArgumentErrors`) returns a tool error that names it (see Errors for the limits).
 2. The tool checks that both parameters are non-empty, so the error can name the parameter.
 3. `RunAsync` starts a deadline of `ToolTimeoutSeconds` linked to the client's cancellation token.
 4. `AddressService.GetDistanceAsync` resolves both inputs in parallel: a UUID goes to `GetByIdAsync` (address, then
@@ -68,6 +69,9 @@ Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
 
 Expiry of the tool's own deadline is turned into a tool error in `RunAsync`. Only the client's own cancellation is
 thrown.
+
+Known limits, both decided by the MCP SDK before any filter runs: a lone surrogate such as `\uD800` in an argument name
+or value is answered with JSON-RPC error -32603, and of a duplicated argument the last value wins.
 
 ## Configuration
 

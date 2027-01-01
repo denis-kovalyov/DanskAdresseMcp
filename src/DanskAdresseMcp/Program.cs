@@ -15,7 +15,8 @@ builder.Services.AddDanskAdresseMcp(builder.Configuration);
 builder.Services
     .AddMcpServer(o => o.ServerInfo = new() { Name = "DanskAdresseMcp", Version = ServerVersion() })
     .WithStdioServerTransport()
-    .WithTools<AddressTools>();
+    .WithTools<AddressTools>()
+    .WithArgumentErrors();
 
 var app = builder.Build();
 

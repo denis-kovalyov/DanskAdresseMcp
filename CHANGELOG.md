@@ -16,6 +16,7 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ### Fixed
 
+- A missing or wrongly typed tool argument gives an error that names it, instead of "An error occurred invoking …".
 - A response that names an unknown charset (e.g. `windows-1252`) no longer fails the tool call with a generic error;
   bodies are read as UTF-8.
 - A damaged API key (line breaks, spaces, a repeated `Bearer` prefix, non-ASCII characters) is cleaned up or not sent,
