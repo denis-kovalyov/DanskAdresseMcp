@@ -181,6 +181,68 @@ public class DawaClientTests
         Assert.Null(items[1]!.Adresse.Postnr);
     }
 
+    [Fact]
+    public async Task An_object_with_a_duplicate_property_is_unexpected()
+    {
+        var body = Read(AddressJson).Replace("\"id\":", "\"id\": \"other\", \"id\":", StringComparison.Ordinal);
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, body).CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Contains("unexpected response", result.Error?.Message);
+    }
+
+    [Fact]
+    public async Task A_list_item_with_a_duplicate_property_is_unreadable_and_the_others_are_kept()
+    {
+        const string json = """
+            [{"tekst": "Nullø 1", "tekst": "Nullø 2", "adresse": {"id": "a"}},
+             {"tekst": "Nullø 3", "adresse": {"id": "b", "id": "c"}},
+             {"tekst": "Nullø 4", "adresse": {"id": "d"}}]
+            """;
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, json).CreateDawaClient();
+
+        var result = await client.AutocompleteAsync("Nullø", 5, Ct);
+
+        Assert.True(result.IsOk, result.Error?.Message);
+        Assert.Equal([null, null, "d"], result.Value.Select(i => i?.Adresse.Id));
+    }
+
+    [Fact]
+    public async Task An_error_body_with_a_duplicate_property_gives_no_title()
+    {
+        var client = FakeHttpHandler.Always(HttpStatusCode.NotFound, """{"title": "One", "title": "Two"}""").CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Equal("DanskAdresseAPI found nothing (404).", result.Error?.Message);
+    }
+
+    // Half of a surrogate pair: valid JSON syntax, but not a string that can be decoded.
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"\uD800": 1}""", "unexpected response")]
+    [InlineData(HttpStatusCode.NotFound, """{"\uD800": 1}""", "found nothing (404)")]
+    public async Task A_lone_surrogate_in_a_property_name_is_an_error(HttpStatusCode status, string body, string message)
+    {
+        var client = FakeHttpHandler.Always(status, body).CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Contains(message, result.Error?.Message);
+    }
+
+    [Fact]
+    public async Task A_lone_surrogate_in_a_list_items_property_name_does_not_fail_the_list()
+    {
+        const string json = """[{"\uD800": 1}, {"tekst": "Nullø 1", "adresse": {"id": "d"}}]""";
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, json).CreateDawaClient();
+
+        var result = await client.AutocompleteAsync("Nullø", 5, Ct);
+
+        Assert.True(result.IsOk, result.Error?.Message);
+        Assert.Equal([null, "d"], result.Value.Select(i => i?.Adresse.Id));
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("""{"tekst": "Nullø 1"}""")]

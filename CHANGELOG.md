@@ -15,6 +15,8 @@ changes are listed first, under **Breaking**, with what to do about them.
   bodies are read as UTF-8.
 - A damaged API key (line breaks, spaces, a repeated `Bearer` prefix, non-ASCII characters) is cleaned up or not sent,
   with a startup warning for each problem, instead of failing calls with a misleading error.
+- A response with a duplicated JSON property is an error (a single bad search result is skipped), instead of using the
+  last value.
 
 ## [0.1.0-beta] - 2026-12-08
 

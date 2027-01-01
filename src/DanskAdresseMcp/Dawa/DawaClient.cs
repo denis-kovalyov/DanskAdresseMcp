@@ -22,7 +22,13 @@ public sealed partial class DawaClient(HttpClient http)
     {
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
+        // Otherwise the last value silently wins.
+        AllowDuplicateProperties = false,
     };
+
+    // Only for splitting a list into its items: a duplicate in one item must not fail the others. Each item is then
+    // read with JsonOptions.
+    private static readonly JsonSerializerOptions ListOptions = new(JsonOptions) { AllowDuplicateProperties = true };
 
     /// <summary>
     /// One item per record the API returned; an item that is null or can't be read is null, so one bad record
@@ -31,7 +37,7 @@ public sealed partial class DawaClient(HttpClient http)
     internal async Task<Result<IReadOnlyList<DawaAutocompleteItem?>>> AutocompleteAsync(string query, int max, CancellationToken ct)
     {
         var found = await GetAsync<IReadOnlyList<JsonElement>>(
-            string.Create(CultureInfo.InvariantCulture, $"adresser/autocomplete?q={Uri.EscapeDataString(query)}&per_side={max}"), ct);
+            string.Create(CultureInfo.InvariantCulture, $"adresser/autocomplete?q={Uri.EscapeDataString(query)}&per_side={max}"), ct, ListOptions);
         if (!found.IsOk) return Result<IReadOnlyList<DawaAutocompleteItem?>>.Fail(found.Error);
 
         return Result<IReadOnlyList<DawaAutocompleteItem?>>.Ok(found.Value.Select(TryRead<DawaAutocompleteItem>).ToList());
@@ -47,7 +53,7 @@ public sealed partial class DawaClient(HttpClient http)
     internal Task<Result<DawaAccessAddress>> ReverseAsync(double lat, double lon, CancellationToken ct) =>
         GetAsync<DawaAccessAddress>(string.Create(CultureInfo.InvariantCulture, $"adgangsadresser/reverse?x={lon}&y={lat}"), ct);
 
-    private async Task<Result<T>> GetAsync<T>(string relativeUrl, CancellationToken ct)
+    private async Task<Result<T>> GetAsync<T>(string relativeUrl, CancellationToken ct, JsonSerializerOptions? options = null)
     {
         string body;
         HttpStatusCode status;
@@ -83,7 +89,7 @@ public sealed partial class DawaClient(HttpClient http)
 
         try
         {
-            var value = JsonSerializer.Deserialize<T>(body, JsonOptions);
+            var value = JsonSerializer.Deserialize<T>(body, options ?? JsonOptions);
             return value is not null ? Result<T>.Ok(value) : UnexpectedResponse<T>(body);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
