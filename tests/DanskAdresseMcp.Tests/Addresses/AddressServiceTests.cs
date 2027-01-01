@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using DanskAdresseMcp.Addresses;
@@ -17,6 +18,9 @@ public class AddressServiceTests
 
     private static (AddressService Service, FakeHttpHandler Handler) Create(FakeHttpHandler handler) =>
         (new AddressService(handler.CreateDawaClient()), handler);
+
+    // Messages must keep the decimal point where the machine's culture uses a comma. The change ends with the async test.
+    private static void UseDecimalComma() => CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("da-DK");
 
     [Fact]
     public async Task Search_maps_autocomplete_results()
@@ -183,6 +187,7 @@ public class AddressServiceTests
     [Fact]
     public async Task Reverse_rejects_an_address_more_than_3_km_away()
     {
+        UseDecimalComma();
         var (service, _) = Create(FakeHttpHandler.Always(HttpStatusCode.OK, Read(ReverseJson)));
 
         // 8.27 km from the fixture's access point (separate Python haversine).
@@ -200,6 +205,7 @@ public class AddressServiceTests
     [InlineData(91, 12.5683, "is not a valid coordinate")]
     public async Task Reverse_rejects_coordinates_outside_Denmark_without_a_request(double lat, double lon, string message)
     {
+        UseDecimalComma();
         var (service, handler) = Create(FakeHttpHandler.Unreachable());
 
         var result = await service.ReverseAsync(lat, lon, Ct);
