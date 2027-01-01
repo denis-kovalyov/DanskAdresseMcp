@@ -180,7 +180,8 @@ public class AddressServiceTests
 
         var result = await service.ReverseAsync(55.6761, 12.5683, Ct);
 
-        Assert.Equal(Raadhus with { Id = AccessAddressId, Kind = AddressKind.AccessAddress }, result.Value);
+        // 95.80 m by a separate Python haversine.
+        Assert.Equal(Raadhus with { Id = AccessAddressId, Kind = AddressKind.AccessAddress, DistanceMeters = 95.8 }, result.Value);
         Assert.EndsWith("reverse?x=12.5683&y=55.6761", Assert.Single(handler.Requests).RequestUri!.AbsoluteUri);
     }
 

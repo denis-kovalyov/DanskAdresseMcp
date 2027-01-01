@@ -11,6 +11,7 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ### Added
 
+- `distanceMeters` in the `FindAddressByCoordinates` result: the distance from the coordinate to the returned address.
 - The `mcp-name:` line in the README, which the MCP Registry needs to verify the NuGet package.
 
 ### Fixed

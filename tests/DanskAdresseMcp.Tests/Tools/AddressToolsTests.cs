@@ -67,6 +67,7 @@ public class AddressToolsTests
             Describe(nameof(AddressTools.SearchAddresses), "maxResults"));
         var reverse = Describe(nameof(AddressTools.FindAddressByCoordinates));
         Assert.Contains(Invariant($"within {AddressService.MaxReverseDistanceMeters / 1000} km"), reverse);
+        Assert.Contains(Invariant($"up to {AddressService.MaxReverseDistanceMeters / 1000} km across the border"), reverse);
         Assert.Contains(Invariant(
             $"latitude about {Geo.DisplayMinLatitude}-{Geo.DisplayMaxLatitude}, longitude about {Geo.DisplayMinLongitude}-{Geo.DisplayMaxLongitude}"),
             reverse);
@@ -135,6 +136,7 @@ public class AddressToolsTests
         Assert.Equal("København V", json.GetProperty("city").GetString());
         Assert.Equal("0101", json.GetProperty("municipalityCode").GetString());
         Assert.Equal("København", json.GetProperty("municipalityName").GetString());
+        Assert.False(json.TryGetProperty("distanceMeters", out _));
         // æ/ø/å stay readable for the model.
         Assert.Contains("\"text\": \"Rådhuspladsen 1, 1550 København V\"", Text(await tools.GetAddress(AddressId, Ct)));
     }
@@ -158,6 +160,8 @@ public class AddressToolsTests
 
         Assert.Equal(AccessAddressId, json.GetProperty("id").GetString());
         Assert.Equal("accessAddress", json.GetProperty("kind").GetString());
+        // 95.80 m from (55.6761, 12.5683) to the fixture's access point (separate Python haversine).
+        Assert.Equal(95.8, json.GetProperty("distanceMeters").GetDouble());
     }
 
     [Fact]

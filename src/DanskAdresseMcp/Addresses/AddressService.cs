@@ -86,7 +86,7 @@ public sealed class AddressService(DawaClient dawa)
             return Result<Address>.Fail(ErrorKind.NotFound, Invariant(
                 $"The nearest Danish address ({address.Value.Text}) is {meters / 1000:0.0} km from {point}, so the point is probably outside Denmark or at sea."));
 
-        return address;
+        return Result<Address>.Ok(address.Value with { DistanceMeters = Math.Round(meters, 1) });
     }
 
     /// <summary>An id (UUID) or free text, resolved to one address; free text takes the best autocomplete match.</summary>

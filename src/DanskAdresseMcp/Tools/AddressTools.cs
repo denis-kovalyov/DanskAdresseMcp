@@ -42,7 +42,9 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
         "Find the nearest Danish address to a WGS84 coordinate (reverse geocoding). The coordinate must be in Denmark " +
         "(latitude about 54.5-57.8, longitude about 8-15.2); pass latitude first. Returns the access address " +
         "(adgangsadresse, the building entrance); its id works with GetAddress and GetDistanceByAddresses. " +
-        "Returns an error if no Danish address is within 3 km (a point in Sweden or Germany, or at sea).")]
+        "Returns an error if no Danish address is within 3 km (at sea, or well inside Sweden or Germany). " +
+        "A point up to 3 km across the border still gets the nearest Danish address: check distanceMeters, " +
+        "the distance from the point to that address.")]
     public Task<CallToolResult> FindAddressByCoordinates(
         [Description("Latitude, e.g. 55.6761")] double latitude,
         [Description("Longitude, e.g. 12.5683")] double longitude,

@@ -12,7 +12,7 @@ geocoding and straight-line distances. It is backed by [DanskAdresseAPI](https:/
 |---|---|---|
 | `SearchAddresses` | `query`, `maxResults` (1–20, default 5) | Addresses matching free text (autocomplete), e.g. `Rådhuspladsen 1`, with their ids |
 | `GetAddress` | `id` | One address by id (UUID): text, postcode, city, municipality code and name, coordinates. Accepts address ids from `SearchAddresses` and access-address ids from `FindAddressByCoordinates` |
-| `FindAddressByCoordinates` | `latitude`, `longitude` | The nearest access address (building entrance) to a WGS84 coordinate in Denmark; an error if none is within 3 km or the coordinates look swapped |
+| `FindAddressByCoordinates` | `latitude`, `longitude` | The nearest access address (building entrance) to a WGS84 coordinate in Denmark; with `distanceMeters` from the coordinate to it; a point up to 3 km across the border gets the nearest Danish address. An error if none is within 3 km or the coordinates look swapped |
 | `GetDistanceByAddresses` | `fromAddress`, `toAddress` | Straight-line (great-circle) distance in meters and kilometers between two addresses, each an id or free text, plus the resolved addresses. Not a route distance |
 
 Every address in a result has `id`, `kind` (`address` or `accessAddress`), `text`, `postcode`, `city`,
