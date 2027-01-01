@@ -80,6 +80,41 @@ Program.cs    host, logging, DI, MCP registration
    and under `Unreleased` in CHANGELOG.md. A new dependency or design choice gets an ADR in `docs/decision-records/`.
 5. Add tests as described above.
 
+## Milestone workflow
+
+New features are built in milestones by separate chats (developer, reviewer, tester) that hand over through
+`docs/handover/`; `docs/handover/README.md` describes the roles, steps and file names, `docs/PROGRESS.md` the state.
+As the developer:
+
+- **Plan first.** Read the brief and the code, write `docs/handover/<id>-plan.md` (phases, files, tests, open
+  questions), and stop until Denys approves it. Where his answers differ from the plan text, they win.
+- **Each phase:** `dotnet build` and `dotnet test` clean, then one local commit named after the phase. Remove each
+  new rule once on purpose and see its test fail. Do not start the next phase while a test fails.
+- **Never push, open a pull request or merge.** Denys does that after the review and the manual test.
+- **End of the milestone:** write `docs/handover/<id>-done.md` and stop with this block, doing nothing else until
+  Denys answers:
+
+```
+🔔 REVIEW NEEDED: <id> — <title>
+
+✅ Done: <3-6 bullets per phase>
+📝 Commits: <one line per phase: name and short hash>
+🧪 Tests: <number> passed, <number> failed (must be 0); Slopwatch clean
+⚠️ Risks / decisions to check: <anything that differs from the plan, or "none">
+🖥️ Manual checks in Claude Desktop: <8-15 checks, each a prompt to send and the expected tool result>
+   1. "<prompt>" → expected: <tool called, key values in the result>
+📂 Main files changed: <short list>
+```
+
+- **Stop early with the same block, titled `🔔 REVIEW NEEDED: before …`,** before you: add a NuGet package that
+  the plan doesn't name; change a tool's name, parameters or output shape outside the plan; change CI,
+  `.husky/`, `.claude/`, `.gitignore` or `dotnet-tools.json`; delete files or more than ~200 lines of code;
+  deviate from the brief, the plan or a decision record; or miss a decision.
+- **Fixes after a review:** one row per finding in `docs/handover/<id>-fixes.md`: what changed, the test, and
+  whether that test failed before the fix.
+- Nothing in `docs/handover/` may contain local paths, machine or network names, keys or personal data: the
+  repository is public.
+
 ## Code review
 
 - Review a PR with `/pr-review <PR number>` (or `/pr-review` for the current branch against `main`): the project
