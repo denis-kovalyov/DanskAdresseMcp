@@ -9,6 +9,24 @@ changes are listed first, under **Breaking**, with what to do about them.
 
 ## [Unreleased]
 
+### Added
+
+- `distanceMeters` in the `FindAddressByCoordinates` result: the distance from the coordinate to the returned address.
+- The `mcp-name:` line in the README, which the MCP Registry needs to verify the NuGet package.
+
+### Fixed
+
+- `GetDistanceByAddresses` with two empty addresses names both parameters, not only the first.
+- The server no longer reads `appsettings.json` from the folder the client starts it in, so a broken or unrelated file
+  there can't stop it. Settings come from environment variables (and command-line arguments).
+- A missing or wrongly typed tool argument gives an error that names it, instead of "An error occurred invoking …".
+- A response that names an unknown charset (e.g. `windows-1252`) no longer fails the tool call with a generic error;
+  bodies are read as UTF-8.
+- A damaged API key (line breaks, spaces, a repeated `Bearer` prefix, non-ASCII characters) is cleaned up or not sent,
+  with a startup warning for each problem, instead of failing calls with a misleading error.
+- A response with a duplicated JSON property is an error (a single bad search result is skipped), instead of using the
+  last value.
+
 ## [0.1.0-beta] - 2026-12-08
 
 First public version.

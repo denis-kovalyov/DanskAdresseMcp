@@ -42,7 +42,9 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
         "Find the nearest Danish address to a WGS84 coordinate (reverse geocoding). The coordinate must be in Denmark " +
         "(latitude about 54.5-57.8, longitude about 8-15.2); pass latitude first. Returns the access address " +
         "(adgangsadresse, the building entrance); its id works with GetAddress and GetDistanceByAddresses. " +
-        "Returns an error if no Danish address is within 3 km (a point in Sweden or Germany, or at sea).")]
+        "Returns an error if no Danish address is within 3 km (at sea, or well inside Sweden or Germany). " +
+        "A point up to 3 km across the border still gets the nearest Danish address: check distanceMeters, " +
+        "the distance from the point to that address.")]
     public Task<CallToolResult> FindAddressByCoordinates(
         [Description("Latitude, e.g. 55.6761")] double latitude,
         [Description("Longitude, e.g. 12.5683")] double longitude,
@@ -63,9 +65,15 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
         [Description("Second address: id (UUID) or free text")] string toAddress,
         CancellationToken ct = default)
     {
-        // Checked here as well as in the service, so the message can name the parameter.
-        if (string.IsNullOrWhiteSpace(fromAddress)) return Task.FromResult(Failure(EmptyInput(nameof(fromAddress))));
-        if (string.IsNullOrWhiteSpace(toAddress)) return Task.FromResult(Failure(EmptyInput(nameof(toAddress))));
+        // Checked here as well as in the service, so the message can name the parameters.
+        var empty = (string.IsNullOrWhiteSpace(fromAddress), string.IsNullOrWhiteSpace(toAddress)) switch
+        {
+            (true, true) => $"{nameof(fromAddress)} and {nameof(toAddress)} are",
+            (true, false) => $"{nameof(fromAddress)} is",
+            (false, true) => $"{nameof(toAddress)} is",
+            _ => null,
+        };
+        if (empty is not null) return Task.FromResult(Failure(EmptyInput(empty)));
 
         return RunAsync(nameof(GetDistanceByAddresses),
             t => addresses.GetDistanceAsync(fromAddress, toAddress, t),
@@ -111,8 +119,8 @@ public sealed class AddressTools(AddressService addresses, IOptions<ServerOption
         return Failure(result.Error.Kind == ErrorKind.Timeout ? result.Error.Message + RetryHint : describe(result.Error));
     }
 
-    private static string EmptyInput(string parameter) =>
-        $"{parameter} is empty. Pass an address id (UUID) or free text such as 'Rådhuspladsen 1, 1550 København V'.";
+    private static string EmptyInput(string parametersAre) =>
+        $"{parametersAre} empty. Pass an address id (UUID) or free text such as 'Rådhuspladsen 1, 1550 København V'.";
 
     private static CallToolResult Failure(string message) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = message }] };

@@ -25,6 +25,14 @@ earlier review. When a review finds a new kind of problem, add one line here.
   fails with `UnusableRecord`.
 - Error messages tell the model how to fix the input, and name the parameter. Hints only where they're true
   (e.g. "use SearchAddresses" only for free text).
+- A 200 with HTML, an empty body, `null` or the wrong JSON shape is an error in every tool, never a success or an
+  empty result.
+- A duplicate JSON property, a lone `\uD800` or a non-string value in a field we read is an `Error`, never a silent
+  success or an exception; tests cover objects, list items and error bodies.
+- A tool with several inputs checks all of them before the first request.
+- An id unknown as an address is tried as an access address; if that fails too, the error still says the address was
+  not found.
+- Reading a response body can throw too: an unknown charset in `Content-Type` raises `InvalidOperationException`.
 
 ## Timeouts and resilience (ADR 0006)
 
@@ -39,6 +47,8 @@ earlier review. When a review finds a new kind of problem, add one line here.
   No `Environment.GetEnvironmentVariable`.
 - No `static` mutable state (caches, semaphores) in services; shared state lives in a singleton registered in DI.
 - stdout is the MCP channel: nothing writes to `Console.Out`.
+- The API key is normalized once at startup (whitespace, line breaks, `Bearer `, non-ASCII); each correction or
+  unusable key logs a warning that never contains the key.
 
 ## Model-facing surface
 
@@ -51,6 +61,8 @@ earlier review. When a review finds a new kind of problem, add one line here.
 ## Formatting and data
 
 - Numbers in URLs and messages use the invariant culture.
+- Reverse geocoding checks the distance to the address it got: a point whose nearest Danish address is over the limit
+  (Malmö, Flensburg, Gothenburg) is an error.
 - JSON output keeps æ/ø/å readable (`Json.Options`).
 - Third-party services (OpenStreetMap etc.): identifying User-Agent with the current version, attribution in
   results, respect their usage policy (caching, concurrency, no hard-coded replaceable URLs).
@@ -64,12 +76,17 @@ earlier review. When a review finds a new kind of problem, add one line here.
   that identifies someone's home). Units of a public building (floor, no door) are fine. Fixtures trimmed to what tests need.
 - Roughly as many test lines as production lines; `[Theory]` over near-identical `[Fact]`s.
 - A test for a safety mechanism (validation, a guard, a fallback) must fail when that mechanism is removed.
+- Culture-sensitive tests (URLs and messages with numbers) also run under `da-DK`; CI's locale hides the bug.
 
 ## Build and repository
 
 - The build must work without a `.git` folder (e.g. a ZIP download).
 - Hook scripts are committed as executable (`100755`).
 - Links in README.md are absolute: it is also the NuGet package page.
+- The csproj version, both `server.json` versions and `serverInfo.version` agree; the `server.json` description is at
+  most 100 characters; the README has the `mcp-name:` line with the `server.json` name.
+- The README's Claude Desktop example uses `mcpServers`; no user documentation says `appsettings.json` works;
+  publishing steps pack into a clean folder.
 
 ## Simplicity
 

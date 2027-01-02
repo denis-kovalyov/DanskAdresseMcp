@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using DanskAdresseMcp.Common;
 using DanskAdresseMcp.Dawa;
 using Polly.CircuitBreaker;
@@ -28,8 +30,22 @@ public class DawaClientTests
             Task.FromException<HttpResponseMessage>(new TimeoutRejectedException())),
         "circuit open" => new FakeHttpHandler((_, _) =>
             Task.FromException<HttpResponseMessage>(new BrokenCircuitException())),
+        "200 windows-1252" => WithCharset(HttpStatusCode.OK, Read(AddressJson), "windows-1252"),
+        "200 utf8" => WithCharset(HttpStatusCode.OK, Read(AddressJson), "utf8"),
+        "404 windows-1252" => WithCharset(HttpStatusCode.NotFound, Read(NotFoundJson), "windows-1252"),
+        "404 utf8" => WithCharset(HttpStatusCode.NotFound, Read(NotFoundJson), "utf8"),
+        "502 windows-1252" => WithCharset(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "windows-1252"),
+        "502 utf8" => WithCharset(HttpStatusCode.BadGateway, "<html>Bad gateway</html>", "utf8"),
         _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
     };
+
+    /// <summary>UTF-8 bytes under a Content-Type that names a charset .NET doesn't know.</summary>
+    private static FakeHttpHandler WithCharset(HttpStatusCode status, string body, string charset) => new((_, _) =>
+    {
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = charset };
+        return Task.FromResult(new HttpResponseMessage(status) { Content = content });
+    });
 
     [Theory]
     [InlineData("200 OK", null, null)]
@@ -45,6 +61,12 @@ public class DawaClientTests
     [InlineData("unreachable", ErrorKind.Upstream, "not reachable (No such host is known.)")]
     [InlineData("resilience timeout", ErrorKind.Timeout, "did not answer in time")]
     [InlineData("circuit open", ErrorKind.Upstream, "temporarily unavailable (too many failed requests); try again in a minute.")]
+    [InlineData("200 windows-1252", null, null)]
+    [InlineData("200 utf8", null, null)]
+    [InlineData("404 windows-1252", ErrorKind.NotFound, "404 The resource was not found")]
+    [InlineData("404 utf8", ErrorKind.NotFound, "404 The resource was not found")]
+    [InlineData("502 windows-1252", ErrorKind.Upstream, "returned an error (502)")]
+    [InlineData("502 utf8", ErrorKind.Upstream, "returned an error (502)")]
     public async Task GetAddressAsync_turns_every_response_into_a_result(string scenario, ErrorKind? kind, string? message)
     {
         var result = await Handler(scenario).CreateDawaClient().GetAddressAsync(AddressId, Ct);
@@ -59,6 +81,18 @@ public class DawaClientTests
         Assert.Equal(kind, result.Error.Kind);
         Assert.Contains(message!, result.Error.Message);
         Assert.DoesNotContain('\n', result.Error.Message);
+    }
+
+    [Fact]
+    public async Task A_body_is_read_as_UTF_8_with_or_without_a_byte_order_mark()
+    {
+        byte[] body = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(Read(AddressJson))];
+        var client = new FakeHttpHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) })).CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Equal("Rådhuspladsen 1, 1550 København V", result.Value?.Adressebetegnelse);
     }
 
     [Fact]
@@ -145,6 +179,68 @@ public class DawaClientTests
         // Missing optional keys (postnr, adgangsadresseid, ...) are null, not an error.
         Assert.Null(items[1]!.Adresse.Adgangsadresseid);
         Assert.Null(items[1]!.Adresse.Postnr);
+    }
+
+    [Fact]
+    public async Task An_object_with_a_duplicate_property_is_unexpected()
+    {
+        var body = Read(AddressJson).Replace("\"id\":", "\"id\": \"other\", \"id\":", StringComparison.Ordinal);
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, body).CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Contains("unexpected response", result.Error?.Message);
+    }
+
+    [Fact]
+    public async Task A_list_item_with_a_duplicate_property_is_unreadable_and_the_others_are_kept()
+    {
+        const string json = """
+            [{"tekst": "Nullø 1", "tekst": "Nullø 2", "adresse": {"id": "a"}},
+             {"tekst": "Nullø 3", "adresse": {"id": "b", "id": "c"}},
+             {"tekst": "Nullø 4", "adresse": {"id": "d"}}]
+            """;
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, json).CreateDawaClient();
+
+        var result = await client.AutocompleteAsync("Nullø", 5, Ct);
+
+        Assert.True(result.IsOk, result.Error?.Message);
+        Assert.Equal([null, null, "d"], result.Value.Select(i => i?.Adresse.Id));
+    }
+
+    [Fact]
+    public async Task An_error_body_with_a_duplicate_property_gives_no_title()
+    {
+        var client = FakeHttpHandler.Always(HttpStatusCode.NotFound, """{"title": "One", "title": "Two"}""").CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Equal("DanskAdresseAPI found nothing (404).", result.Error?.Message);
+    }
+
+    // Half of a surrogate pair: valid JSON syntax, but not a string that can be decoded.
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"\uD800": 1}""", "unexpected response")]
+    [InlineData(HttpStatusCode.NotFound, """{"\uD800": 1}""", "found nothing (404)")]
+    public async Task A_lone_surrogate_in_a_property_name_is_an_error(HttpStatusCode status, string body, string message)
+    {
+        var client = FakeHttpHandler.Always(status, body).CreateDawaClient();
+
+        var result = await client.GetAddressAsync(AddressId, Ct);
+
+        Assert.Contains(message, result.Error?.Message);
+    }
+
+    [Fact]
+    public async Task A_lone_surrogate_in_a_list_items_property_name_does_not_fail_the_list()
+    {
+        const string json = """[{"\uD800": 1}, {"tekst": "Nullø 1", "adresse": {"id": "d"}}]""";
+        var client = FakeHttpHandler.Always(HttpStatusCode.OK, json).CreateDawaClient();
+
+        var result = await client.AutocompleteAsync("Nullø", 5, Ct);
+
+        Assert.True(result.IsOk, result.Error?.Message);
+        Assert.Equal([null, "d"], result.Value.Select(i => i?.Adresse.Id));
     }
 
     [Theory]

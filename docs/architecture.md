@@ -25,6 +25,7 @@ src/DanskAdresseMcp/
   Dawa/         DawaClient (the only class that does HTTP) and typed DTOs for DAWA JSON
   Common/       Result<T>/Error, Geo (haversine, Denmark bounding box), JSON output options
   Options.cs    the two settings classes
+  ApiKeyStartupWarnings.cs         logs once what was wrong with the API key
   ServiceCollectionExtensions.cs   AddDanskAdresseMcp: binds and validates the settings, registers the client and service
   Program.cs    host, logging, dependency injection, MCP registration
 ```
@@ -34,7 +35,7 @@ SDK; nothing below them knows tool names or tool parameter names.
 
 | Layer | Main types | Responsibility |
 |---|---|---|
-| Tools | `AddressTools` | Tool names and `[Description]` prompts, clamping `maxResults`, the per-call deadline, turning `Result<T>` into `CallToolResult`, adding hints such as "use SearchAddresses" |
+| Tools | `AddressTools`, `ArgumentErrors` | Tool names and `[Description]` prompts, clamping `maxResults`, the per-call deadline, turning `Result<T>` into `CallToolResult`, adding hints such as "use SearchAddresses" |
 | Addresses | `AddressService`, `Address`, `Distance` | Input checks (UUID, coordinate range, inside Denmark, swapped lat/lon), id → address with access-address fallback, free text → best match, distance |
 | Dawa | `DawaClient`, `DawaDtos` | Building URLs (invariant culture), HTTP status → `Error`, parsing JSON into typed DTOs, the `[lon, lat]` → latitude/longitude mapping |
 | Common | `Result<T>`, `Error`, `ErrorKind`, `Geo`, `Json` | Shared types with no outside dependencies |
@@ -43,7 +44,8 @@ SDK; nothing below them knows tool names or tool parameter names.
 
 Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
 
-1. The MCP SDK deserializes the call and invokes `AddressTools.GetDistanceByAddresses`.
+1. The MCP SDK deserializes the call and invokes `AddressTools.GetDistanceByAddresses`. If an argument is missing or has
+   the wrong type, a call-tool filter (`ArgumentErrors`) returns a tool error that names it (see Errors for the limits).
 2. The tool checks that both parameters are non-empty, so the error can name the parameter.
 3. `RunAsync` starts a deadline of `ToolTimeoutSeconds` linked to the client's cancellation token.
 4. `AddressService.GetDistanceAsync` resolves both inputs in parallel: a UUID goes to `GetByIdAsync` (address, then
@@ -69,13 +71,17 @@ Example: `GetDistanceByAddresses("Rådhuspladsen 1", "<uuid>")`.
 Expiry of the tool's own deadline is turned into a tool error in `RunAsync`. Only the client's own cancellation is
 thrown.
 
+Known limits, both decided by the MCP SDK before any filter runs: a lone surrogate such as `\uD800` in an argument name
+or value is answered with JSON-RPC error -32603, and of a duplicated argument the last value wins.
+
 ## Configuration
 
-`AddDanskAdresseMcp` binds two sections; environment variables use `__` for `:`.
+`AddDanskAdresseMcp` binds two sections; environment variables use `__` for `:`. Configuration comes from environment
+variables and the command line only: `Program.cs` turns the host defaults off, so no `appsettings.json` is read.
 
 | Setting | Section | Notes |
 |---|---|---|
-| `DanskAdresseApiOptions.ApiKey` | `DkOpenData:DanskAdresseApi` | Trimmed; a pasted `Bearer ` prefix is removed. Missing key: the server starts, logs a warning, and the API's 401 is explained on each call |
+| `DanskAdresseApiOptions.ApiKey` | `DkOpenData:DanskAdresseApi` | Normalized once at startup: whitespace, line breaks and any `Bearer` prefix are removed; a key with non-ASCII characters is not sent. Each correction logs a warning without the key. Missing or unusable key: the server starts, and the API's 401 is explained on each call |
 | `ServerOptions.ToolTimeoutSeconds` | `DanskAdresseMcp` | 1–600, default 50; validated at startup |
 
 ## Packaging
@@ -83,8 +89,9 @@ thrown.
 The project is packed as a NuGet package of type `McpServer` (`PackAsTool`), self-contained and single-file, with one
 package per runtime identifier plus a pointer package. Clients run it with `dnx DanskAdresseMcp@<version>`, so users need
 the `dnx` launcher from the .NET 10+ SDK but no .NET runtime. `.mcp/server.json`, packed into the package, describes the server and its
-environment variables for MCP clients (the server is not listed in the MCP Registry); a test keeps
-its versions equal to `<Version>` in the project file.
+environment variables for MCP clients (prepared for the registry,
+not published yet; the README's `mcp-name:` line is the registry's ownership proof). Tests keep its versions equal to
+`<Version>` in the project file, its name equal to the README line and its description within 100 characters.
 
 ## Tests
 

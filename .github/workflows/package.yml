@@ -94,24 +94,32 @@ jobs:
         if: runner.os == 'macOS'
         run: codesign --verify --verbose "$EXE"
 
-      - name: Start the server and send initialize
+      - name: Start the server, send initialize and list the tools
         run: |
-          request='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          initialized='{"jsonrpc":"2.0","method":"notifications/initialized"}'
+          list='{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
           : > stdout.txt
-          # Keep stdin open until the first line of output (at most 30 s): the server stops reading when stdin closes,
+          # Keep stdin open until each response is there (at most 30 s each): the server stops reading when stdin closes,
           # and drops a response it hasn't written yet.
-          {
-            printf '%s\n' "$request"
+          wait_for_lines() {
             for _ in $(seq 300); do
-              [ "$(wc -l < stdout.txt)" -ge 1 ] && break
+              [ "$(wc -l < stdout.txt)" -ge "$1" ] && break
               sleep 0.1
             done
+          }
+          {
+            printf '%s\n' "$initialize"
+            wait_for_lines 1
+            printf '%s\n' "$initialized" "$list"
+            wait_for_lines 2
           } | "$EXE" > stdout.txt 2> stderr.txt || { echo "::error::The server exited with code $?"; cat stderr.txt; exit 1; }
           python - "$VERSION" stdout.txt <<'PY' || { cat stderr.txt; exit 1; }
           import json, sys
           version, path = sys.argv[1:]
           with open(path, encoding="utf-8") as f:
               line = f.readline()
+              second = f.readline()
           print("First line of stdout:", line.strip())
           try:
               response = json.loads(line)
@@ -120,4 +128,12 @@ jobs:
               sys.exit(f"::error::The first line of stdout is not an initialize response ({e!r})")
           if response.get("id") != 1 or info.get("name") != "DanskAdresseMcp" or info.get("version") != version:
               sys.exit(f"::error::Expected id 1, DanskAdresseMcp {version}; got id {response.get('id')}, {info}")
+          expected = ["FindAddressByCoordinates", "GetAddress", "GetDistanceByAddresses", "SearchAddresses"]
+          try:
+              names = sorted(tool["name"] for tool in json.loads(second)["result"]["tools"])
+          except (ValueError, KeyError, TypeError) as e:
+              sys.exit(f"::error::The second line of stdout is not a tools/list response ({e!r}): {second.strip()}")
+          print("Tools:", ", ".join(names))
+          if names != expected:
+              sys.exit(f"::error::Expected the tools {expected}; got {names}")
           PY

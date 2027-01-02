@@ -1,12 +1,16 @@
 using System.Reflection;
 using DanskAdresseMcp;
 using DanskAdresseMcp.Tools;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
-var builder = Host.CreateApplicationBuilder(args);
+// Without the defaults, which read appsettings*.json from the working directory: the client chooses that folder, and a
+// project's file there must not change or stop the server. Settings come from environment variables and the command line.
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
+builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
 
 // Configure all logs to go to stderr (stdout is used for the MCP protocol messages).
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
@@ -16,14 +20,10 @@ builder.Services.AddDanskAdresseMcp(builder.Configuration);
 builder.Services
     .AddMcpServer(o => o.ServerInfo = new() { Name = "DanskAdresseMcp", Version = ServerVersion() })
     .WithStdioServerTransport()
-    .WithTools<AddressTools>();
+    .WithTools<AddressTools>()
+    .WithArgumentErrors();
 
 var app = builder.Build();
-
-// Start anyway: the tools then explain the missing key to the model on every call.
-if (app.Services.GetRequiredService<IOptions<DanskAdresseApiOptions>>().Value.Key is null)
-    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DanskAdresseMcp")
-        .LogWarning("No API key set; DanskAdresseAPI will reject requests. Set DkOpenData__DanskAdresseApi__ApiKey.");
 
 await app.RunAsync();
 
